@@ -1,0 +1,94 @@
+# AGENTS.md — Ultima for Rust (egui)
+
+Guide for AI coding agents working **in** this repo or **building egui apps with** `ultima-egui`.
+Doc comments and UI copy are Korean; keep that style.
+
+## What this is
+
+- Native Rust port of the **Ultima** design system (dark-first, flat: surface tones + 1px borders, radius 8/12, 32px controls).
+  No webview — egui paints everything.
+- Visual source of truth: Figma (`mypj_v2` · `Ultima`) and the web repo [`ultima`](https://github.com/officeshinyujun/ultima)
+  (`src/styles/*.css` holds the exact metrics this port copies).
+- Workspace crates:
+  - `ultima-tokens` — tokens as consts: `DARK`/`LIGHT: Semantic`, `palette`, `spacing`, `foundation`, `typography`, `shadow`.
+    `src/generated.rs` and `src/tokens.css` are **GENERATED** (don't edit).
+  - `ultima-egui` — egui 0.37 theme + widgets. `assets/` (Wanted Sans OTF, lucide.ttf) and `src/icons.rs` are **GENERATED**.
+
+Regenerating: clone this repo at `ultima/rust`, then in `ultima` run `npm run tokens` (or `npm run tokens:pull` to pull Figma first).
+
+## Commands
+
+```sh
+cargo build -p ultima-egui --example gallery   # must be warning-free
+cargo test  -p ultima-egui                      # unit + kittest interaction tests + snapshots
+cargo run   -p ultima-egui --example gallery    # desktop gallery (dark/light toggle)
+```
+
+Snapshot tests (`tests/snap_*.rs`, `tests/snapshot.rs`) render offscreen with wgpu and write PNGs to
+`target/ultima-snapshots/*.png` — **open them and compare with the web docs** after visual changes.
+Gallery code lives in `examples/gallery_ui/{mod,a,b,c}.rs` and is shared by the example and the tests.
+
+## Rules (follow these)
+
+1. **Colors only via the current theme:** `let c = ultima_egui::colors(ui.ctx());` then `col(c.text_primary)` etc.
+   Never hard-code `Color32` values. Fonts via `font(tokens::typography::B3)`, icons via `icon_font(size)` + `icons::*`,
+   radii via `radius(tokens::foundation::RADIUS_MD)`, disabled via `fade(color, foundation::STATE_OPACITY_DISABLED)`.
+2. **Hover backgrounds:** use `hover_fill(ui)` — it returns `state_hover_raised` inside popups/menus/modals automatically.
+   Keyboard focus ring: `paint_focus_ring(ui, rect, radius)`. Selection in menus/lists = check icon only.
+3. **Widget shape:** builder struct implementing `egui::Widget` (`ui.add(X::new(..).opt(..))`) or `.show(ui, ..)` for containers.
+   egui-style state: take `&mut bool` / `&mut String` / `&mut T`; persistent internal state in `ui.data_mut` keyed by `Id`.
+4. **Ids:** `egui::Id::new` is deprecated in 0.37 → `Id::unique(salt)` (salt must be `Hash + Debug`).
+5. **Manual placement:** don't use `ui.put` (it moves the parent cursor and causes overlaps in horizontal layouts) —
+   use `ultima_egui::place(ui, rect, |ui| ui.add(widget))`. Wrap multi-row content inside `Frame::show` in `ui.vertical(..)`.
+6. **Glyphs:** Wanted Sans has no ⌘ ⇧ ⌥ ↵ arrows, and kittest panics on missing glyphs — render shortcut text with
+   `key_job(text, font, color)` (maps them to lucide icons).
+7. **Accessibility:** set `resp.widget_info(.. egui::Role::..)`. Label-less controls still need a name
+   (`Switch::without_label(&mut v, "새 파일 알림")`). Icon buttons take a label (also used as tooltip).
+8. **Metrics must match the web CSS** (sizes, paddings, radii, which token per state). When unsure, read
+   `ultima/src/styles/{primitives,components}.css` and the React component for behavior.
+9. **Add every new widget** to `prelude`, to a gallery part, and to a snapshot/interaction test.
+10. **Commits:** Conventional-commit style. **Do not add AI co-author / "Generated with" trailers.**
+
+## Using it (apps)
+
+```toml
+[dependencies]
+egui = "0.37"
+eframe = "0.37"
+ultima-egui = { git = "https://github.com/officeshinyujun/ultima-rust" }
+```
+
+```rust
+use ultima_egui::prelude::*;
+
+// once at startup (eframe CreationContext)
+ultima_egui::install(&cc.egui_ctx);               // fonts (Wanted Sans + lucide) + dark/light styles
+ultima_egui::set_theme(&cc.egui_ctx, Theme::Dark);
+
+// per frame
+if ui.add(Button::new("업로드").secondary().leading_icon(icons::UPLOAD)).clicked() { /* … */ }
+Field::new("이름").required().show(ui, |ui| ui.add(TextInput::new(&mut name).hint("홍길동")));
+Field::new("이메일").required().error(Some("이메일 형식이 아니에요")).show(ui, |ui| ui.add(TextInput::new(&mut email)));
+ui.add(Select::new("folder", &mut folder, [(0, "General Knowledge"), (1, "Onboarding")]));
+ui.add(Slider::new(&mut size, 0.0..=100.0).show_value(true).format(|v| format!("{v:.0} MB")));
+Tabs::new("tabs", &mut tab).tab("전체").tab(Tab::new("공유됨").count(3)).show(ui);
+
+let r = ui.add(Button::new("정렬").secondary().trailing_icon(icons::CHEVRON_DOWN));
+dropdown_menu(&r, 220.0, |ui| { ui.add(MenuItem::new("이름순")); menu_separator(ui); ui.add(MenuItem::new("삭제").danger()); });
+
+Dialog::new("confirm", "폴더를 삭제할까요?").description("되돌릴 수 없어요.").show(ctx, &mut open, |ui| {
+    dialog_footer(ui, |ui| { ui.add(Button::new("삭제").danger()); ui.add(Button::new("취소").secondary()); });
+});
+toast(ctx, Toast::success("파일 3개를 올렸어요").action("실행 취소", || {}));
+ultima_egui::show_toasts(ctx);                    // once per frame, last
+```
+
+Widget catalog (`ultima_egui::prelude::*`):
+- Actions: `Button IconButton` (`Variant` · `Size` · `IconVariant`)
+- Text: `Text` (`Tone`)
+- Inputs: `Field TextInput TextArea Select Combobox MultiSelect(PickerOption) TagInput NumberStepper Checkbox Radio radio_group Switch Slider RangeSlider Calendar DatePicker(CalendarValue, Date) Dropzone`
+- Display: `Badge Tag(TagColor) Chip Avatar avatar_group Kbd Spinner Skeleton skeleton_lines Progress FileIcon FileChip UploadItem Card card_text FolderCard List ListItem Table(Column) TreeView(TreeNode) BarChart LineChart chart_legend(Series) EmptyState Alert Banner`
+- Navigation: `Tabs Tab SegmentedControl Breadcrumb Pagination pagination_range Stepper Step AppShell Rail RailItem Sidebar Accordion Collapsible`
+- Overlays: `dropdown_menu context_menu MenuItem menu_separator popover tooltip/TooltipExt Dialog Drawer toast/Toast show_toasts CommandMenu CommandItem command_hotkey`
+- Forms: `Form FormSection ErrorSummary SettingRow validate Rule`
+- Theme/helpers: `install set_theme theme colors col font icon_font radius shadow paint_shadow hover_fill paint_focus_ring fade place key_job tokens icons`
