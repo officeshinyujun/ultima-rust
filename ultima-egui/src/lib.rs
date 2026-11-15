@@ -13,8 +13,11 @@
 //!
 //! - 색 · 간격 · 글자 값은 [`tokens`] (= `ultima-tokens`), 지금 테마 색은 [`colors`].
 //! - 아이콘은 lucide 폰트 — [`icons`]의 char 상수.
+//! - 위젯 안 문구(닫기 · 지우기 · 화면 낭독기 이름 …)는 [`Strings`] — 기본 한국어, `set_strings(ctx, Strings::english())`.
 
 pub mod icons;
+mod locale;
+pub use locale::{set_strings, strings, Strings};
 mod theme;
 mod util;
 mod button;
@@ -89,6 +92,14 @@ mod resizable;
 pub use resizable::*;
 mod content;
 pub use content::*;
+mod highlight;
+// --- E: 8단계 (drag value · window · color picker · sub menu · locale)
+mod drag_value;
+pub use drag_value::*;
+mod window;
+pub use window::*;
+mod color_picker;
+pub use color_picker::*;
 
 pub use button::*;
 pub use theme::*;
@@ -118,4 +129,6 @@ pub mod prelude {
     // D: 7단계
     pub use crate::{button_group, code, hover_card, split_button, BatchAction, ButtonGroupResponse, CodeBlock, DataTable, GroupButton, InlineEdit, InputGroup};
     pub use crate::{OtpInput, PasswordInput, Resizable, Separator, Timeline, TimelineItem, TimelineTone, Toggle, ToggleGroup};
+    // E: 8단계
+    pub use crate::{set_strings, strings, sub_menu, sub_menu_width, ColorPicker, DragValue, SearchInput, Strings, Window};
 }

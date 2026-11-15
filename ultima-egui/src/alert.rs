@@ -100,7 +100,7 @@ impl Alert {
                         let one_line = self.description.is_none() && !has_actions;
                         let top = if one_line { content.top() + (ty::B4.line_height - s) / 2.0 } else { content.top() - 4.0 };
                         let r = Rect::from_min_size(pos2(content.right() + 4.0 - s, top), vec2(s, s));
-                        closed = crate::util::place(ui, r, |ui| ui.add(IconButton::new(crate::icons::X, "안내 닫기").size(Size::Sm))).clicked();
+                        closed = crate::util::place(ui, r, |ui| ui.add(IconButton::new(crate::icons::X, crate::strings(ui.ctx()).dismiss_alert.clone()).size(Size::Sm))).clicked();
                     }
                 });
             });
@@ -177,7 +177,7 @@ impl Banner {
         if self.closable {
             let s = fd::SIZE_CONTROL_SM;
             let r = Rect::from_min_size(pos2(rect.right() - 8.0 - s, cy - s / 2.0), vec2(s, s));
-            closed = crate::util::place(ui, r, |ui| ui.add(IconButton::new(i::X, "공지 닫기").size(Size::Sm))).clicked();
+            closed = crate::util::place(ui, r, |ui| ui.add(IconButton::new(i::X, crate::strings(ui.ctx()).dismiss_banner.clone()).size(Size::Sm))).clicked();
         }
         BannerResponse { response, action_clicked, closed }
     }

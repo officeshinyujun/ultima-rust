@@ -132,7 +132,7 @@ pub fn show_toasts(ctx: &Context) {
                         let h = text.response.rect.height().max(28.0);
                         ui.allocate_ui_with_layout(vec2(ui.available_width(), h), Layout::right_to_left(Align::Center), |ui| {
                             ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
-                            if ui.add(IconButton::new(crate::icons::X, "알림 닫기").size(Size::Sm)).clicked() { remove.push(*id); }
+                            if ui.add(IconButton::new(crate::icons::X, crate::strings(ui.ctx()).dismiss_notification.clone()).size(Size::Sm)).clicked() { remove.push(*id); }
                             if let Some((label, f)) = &t.action {
                                 if ui.add(Button::new(label).secondary().size(Size::Sm)).clicked() {
                                     f();

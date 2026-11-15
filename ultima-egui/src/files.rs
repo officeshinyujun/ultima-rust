@@ -9,8 +9,8 @@ use crate::util::fade;
 /// 끌어다 놓기 영역 (Figma: Dropzone). 점선 border/strong, 파일을 끌고 들어오면 실선 border/focus 2px + state/hover.
 /// 놓인 파일은 [`Dropzone::show`]가 돌려준다 (네이티브: 경로, 웹: 바이트)
 pub struct Dropzone {
-    title: String,
-    hint: String,
+    title: Option<String>,
+    hint: Option<String>,
     enabled: bool,
 }
 
@@ -26,18 +26,23 @@ impl Default for Dropzone {
 
 impl Dropzone {
     pub fn new() -> Self {
-        Self { title: "파일을 끌어다 놓거나 찾아보기".into(), hint: "PDF · 문서 · 이미지, 파일 하나당 50 MB까지".into(), enabled: true }
+        Self { title: None, hint: None, enabled: true }
     }
-    pub fn title(mut self, t: impl Into<String>) -> Self { self.title = t.into(); self }
-    pub fn hint(mut self, t: impl Into<String>) -> Self { self.hint = t.into(); self }
+    /// 기본: [`Strings::dropzone_title`](crate::Strings::dropzone_title)
+    pub fn title(mut self, t: impl Into<String>) -> Self { self.title = Some(t.into()); self }
+    /// 기본: [`Strings::dropzone_hint`](crate::Strings::dropzone_hint)
+    pub fn hint(mut self, t: impl Into<String>) -> Self { self.hint = Some(t.into()); self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
 
     pub fn show(self, ui: &mut Ui) -> DropzoneResponse {
         let c = colors(ui.ctx());
+        let strs = crate::strings(ui.ctx());
+        let title_text = self.title.clone().unwrap_or_else(|| strs.dropzone_title.clone());
+        let hint_text = self.hint.clone().unwrap_or_else(|| strs.dropzone_hint.clone());
         let enabled = self.enabled && ui.is_enabled();
         let w = ui.available_width();
         let (rect, resp) = ui.allocate_exact_size(vec2(w, 24.0 + 40.0 + 8.0 + 20.0 + 8.0 + 16.0 + 24.0), if enabled { Sense::click() } else { Sense::hover() });
-        resp.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &self.title));
+        resp.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &title_text));
         let dragging = enabled && ui.input(|i| !i.raw.hovered_files.is_empty());
         let active = dragging && ui.rect_contains_pointer(rect);
         let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
@@ -58,9 +63,9 @@ impl Dropzone {
         p.rect(tile, radius(fd::RADIUS_MD), fade(col(c.bg_surface_2), a), Stroke::new(1.0, fade(col(c.border_subtle), a)), StrokeKind::Inside);
         let ic = if active { crate::icons::UPLOAD } else { crate::icons::CLOUD_UPLOAD };
         p.text(tile.center(), Align2::CENTER_CENTER, ic, icon_font(20.0), fade(col(if active { c.icon_primary } else { c.icon_secondary }), a));
-        let title = if active { "놓으면 바로 올라가요" } else { &self.title };
+        let title = if active { &strs.dropzone_active } else { &title_text };
         p.text(pos2(cx, tile.bottom() + 8.0 + 10.0), Align2::CENTER_CENTER, title, font(ty::B4), fade(col(c.text_primary), a));
-        p.text(pos2(cx, tile.bottom() + 8.0 + 20.0 + 8.0 + 8.0), Align2::CENTER_CENTER, &self.hint, font(ty::C1), fade(col(c.text_tertiary), a));
+        p.text(pos2(cx, tile.bottom() + 8.0 + 20.0 + 8.0 + 8.0), Align2::CENTER_CENTER, &hint_text, font(ty::C1), fade(col(c.text_tertiary), a));
         let dropped = if enabled && ui.rect_contains_pointer(rect) { ui.input(|i| i.raw.dropped_files.clone()) } else { vec![] };
         let response = if enabled { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp };
         DropzoneResponse { response, dropped }
@@ -101,6 +106,7 @@ impl UploadItem {
 
     pub fn show(self, ui: &mut Ui) -> UploadItemResponse {
         let c = colors(ui.ctx());
+        let strs = crate::strings(ui.ctx());
         let mut action = false;
         let border = if self.status == UploadStatus::Error { c.feedback_danger } else { c.border_subtle };
         let r = Frame::new()
@@ -135,8 +141,8 @@ impl UploadItem {
                                 },
                                 c.text_tertiary,
                             ),
-                            UploadStatus::Done => (format!("{}올림", self.size.map(|s| format!("{} · ", format_bytes(s))).unwrap_or_default()), c.feedback_success),
-                            UploadStatus::Error => (self.error.clone().unwrap_or_else(|| "올리지 못했어요 — 다시 시도하세요".into()), c.feedback_danger),
+                            UploadStatus::Done => (format!("{}{}", self.size.map(|s| format!("{} · ", format_bytes(s))).unwrap_or_default(), strs.uploaded), c.feedback_success),
+                            UploadStatus::Error => (self.error.clone().unwrap_or_else(|| strs.upload_failed.clone()), c.feedback_danger),
                         };
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
@@ -147,9 +153,9 @@ impl UploadItem {
                         });
                     });
                     let (ic, label) = match self.status {
-                        UploadStatus::Uploading(_) => (crate::icons::X, format!("{} 올리기 취소", self.name)),
-                        UploadStatus::Error => (crate::icons::ROTATE_CW, format!("{} 다시 올리기", self.name)),
-                        UploadStatus::Done => (crate::icons::ELLIPSIS, format!("{} 더 보기", self.name)),
+                        UploadStatus::Uploading(_) => (crate::icons::X, (strs.cancel_upload)(&self.name)),
+                        UploadStatus::Error => (crate::icons::ROTATE_CW, (strs.retry_upload)(&self.name)),
+                        UploadStatus::Done => (crate::icons::ELLIPSIS, (strs.more)(&self.name)),
                     };
                     if ui.add(IconButton::new(ic, label).size(Size::Sm)).clicked() { action = true; }
                 });

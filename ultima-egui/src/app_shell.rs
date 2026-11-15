@@ -87,10 +87,13 @@ impl<'a> AppShell<'a> {
 pub struct Rail<'a> {
     logo: Option<Slot<'a>>,
     footer: Option<Slot<'a>>,
+    label: Option<String>,
 }
 
 impl<'a> Rail<'a> {
-    pub fn new() -> Self { Self { logo: None, footer: None } }
+    pub fn new() -> Self { Self { logo: None, footer: None, label: None } }
+    /// 화면 낭독기 이름 (기본: [`Strings::main_nav`](crate::Strings::main_nav))
+    pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
     /// 맨 위 로고 (아래 여백 8)
     pub fn logo(mut self, f: impl FnOnce(&mut Ui) + 'a) -> Self { self.logo = Some(Box::new(f)); self }
     /// 맨 아래 묶음
@@ -114,7 +117,8 @@ impl<'a> Rail<'a> {
             f(&mut fu);
         }
         let resp = ui.allocate_rect(rect, Sense::hover());
-        resp.widget_info(|| WidgetInfo::labeled(Role::Navigation, true, "주 메뉴"));
+        let label = self.label.unwrap_or_else(|| crate::strings(ui.ctx()).main_nav.clone());
+        resp.widget_info(|| WidgetInfo::labeled(Role::Navigation, true, &label));
         resp
     }
 }
@@ -263,6 +267,7 @@ impl Breadcrumb {
 
     pub fn show(self, ui: &mut Ui) -> BreadcrumbResponse {
         let c = colors(ui.ctx());
+        let expand_label = crate::strings(ui.ctx()).expand_breadcrumb.clone();
         let expanded = ui.data(|d| d.get_temp::<bool>(self.id).unwrap_or(false));
         let n = self.items.len();
         let shown: Vec<Crumb> = if !expanded && n > self.max_items {
@@ -288,7 +293,7 @@ impl Breadcrumb {
                 let g = galley(ui, &label, font(if current { ty::B4 } else { ty::B3 }));
                 let w = 8.0 + g.size().x + if icon.is_some() { 16.0 + 6.0 } else { 0.0 };
                 let (rect, r) = ui.allocate_exact_size(vec2(w, 24.0), if current { Sense::hover() } else { Sense::click() });
-                r.widget_info(|| WidgetInfo::labeled(if current { Role::Label } else { Role::Link }, true, if idx.is_none() { "숨긴 경로 펼치기" } else { &label }));
+                r.widget_info(|| WidgetInfo::labeled(if current { Role::Label } else { Role::Link }, true, if idx.is_none() { &expand_label } else { &label }));
                 let hovered = !current && r.hovered();
                 if hovered { ui.painter().rect_filled(rect, radius(fd::RADIUS_SM), hover_fill(ui)); }
                 let fg = if current || hovered { col(c.text_primary) } else { col(c.text_secondary) };

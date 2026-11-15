@@ -1,4 +1,4 @@
-//! 갤러리 화면 (예제 앱 · 스냅샷 테스트 공용). 부분: base(버튼) · a(기본 부품) · b(내비게이션 · 데이터 · 폼) · c(떠 있는 부품) · d(7단계)
+//! 갤러리 화면 (예제 앱 · 스냅샷 테스트 공용). 부분: base(버튼) · a(기본 부품) · b(내비게이션 · 데이터 · 폼) · c(떠 있는 부품) · d(7단계) · e(8단계)
 #![allow(dead_code)]
 use ultima_egui::prelude::*;
 use ultima_egui::{col, colors, font, tokens::typography as ty};
@@ -7,6 +7,7 @@ pub mod a;
 pub mod b;
 pub mod c;
 pub mod d;
+pub mod e;
 
 pub fn section(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
     let c = colors(ui.ctx());
@@ -44,4 +45,5 @@ pub fn gallery(ui: &mut egui::Ui) {
     b::gallery(ui);
     c::gallery(ui);
     d::gallery(ui);
+    e::gallery(ui);
 }

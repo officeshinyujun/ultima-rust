@@ -33,6 +33,8 @@ fn inner_button(ui: &mut Ui, rect: Rect, id: Id, icon: char, label: &str, enable
 
 struct AddonOpts<'s> {
     id: Id,
+    /// 글자 입력칸 Id (바깥에서 포커스 주기). 없으면 `id.with("text")`
+    text_id: Option<Id>,
     /// 스크린리더 이름
     name: String,
     prefix: Option<&'s str>,
@@ -92,7 +94,7 @@ fn addon_field(ui: &mut Ui, text: &mut String, o: AddonOpts<'_>) -> (Response, O
     let mut child = ui.new_child(UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
     if !enabled { child.disable(); }
     let mut te = TextEdit::singleline(text)
-        .id(o.id.with("text"))
+        .id(o.text_id.unwrap_or_else(|| o.id.with("text")))
         .frame(Frame::NONE)
         .margin(Margin::ZERO)
         .font(font(ty::B3))
@@ -163,12 +165,15 @@ pub struct InputGroup<'a> {
     label: Option<String>,
     invalid: bool,
     enabled: bool,
+    text_id: Option<Id>,
 }
 
 impl<'a> InputGroup<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, text: &'a mut String) -> Self {
-        Self { id: Id::unique(("ult-input-group", id_salt)), text, prefix: None, suffix: None, leading_icon: None, button: None, hint: None, width: None, label: None, invalid: false, enabled: true }
+        Self { id: Id::unique(("ult-input-group", id_salt)), text, prefix: None, suffix: None, leading_icon: None, button: None, hint: None, width: None, label: None, invalid: false, enabled: true, text_id: None }
     }
+    /// 글자 입력칸 Id — `ui.memory_mut(|m| m.request_focus(id))`로 바깥에서 포커스를 줄 수 있다
+    pub fn id(mut self, id: Id) -> Self { self.text_id = Some(id); self }
     /// 스크린리더 이름 (기본: hint 또는 addon 글자)
     pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
     /// 앞 글자 addon (예: `https://`)
@@ -190,9 +195,10 @@ impl<'a> InputGroup<'a> {
             self.text,
             AddonOpts {
                 id: self.id,
+                text_id: self.text_id,
                 name: self.label.clone().or_else(|| self.hint.clone()).unwrap_or_else(|| {
                     let s = format!("{}{}", self.prefix.clone().unwrap_or_default(), self.suffix.clone().unwrap_or_default());
-                    if s.is_empty() { "입력".into() } else { s }
+                    if s.is_empty() { crate::strings(ui.ctx()).input.clone() } else { s }
                 }),
                 prefix: self.prefix.as_deref(),
                 suffix: self.suffix.as_deref(),
@@ -220,12 +226,18 @@ pub struct PasswordInput<'a> {
     width: Option<f32>,
     invalid: bool,
     enabled: bool,
+    text_id: Option<Id>,
+    label: Option<String>,
 }
 
 impl<'a> PasswordInput<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, text: &'a mut String) -> Self {
-        Self { id: Id::unique(("ult-password", id_salt)), text, hint: None, lock_icon: false, width: None, invalid: false, enabled: true }
+        Self { id: Id::unique(("ult-password", id_salt)), text, hint: None, lock_icon: false, width: None, invalid: false, enabled: true, text_id: None, label: None }
     }
+    /// 글자 입력칸 Id — `ui.memory_mut(|m| m.request_focus(id))`로 바깥에서 포커스를 줄 수 있다
+    pub fn id(mut self, id: Id) -> Self { self.text_id = Some(id); self }
+    /// 화면 낭독기 이름 (기본: [`Strings::password`](crate::Strings::password))
+    pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
     pub fn hint(mut self, h: impl Into<String>) -> Self { self.hint = Some(h.into()); self }
     /// 앞 `lock` 아이콘
     pub fn lock_icon(mut self, on: bool) -> Self { self.lock_icon = on; self }
@@ -237,17 +249,19 @@ impl<'a> PasswordInput<'a> {
 impl egui::Widget for PasswordInput<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let shown: bool = ui.data(|d| d.get_temp(self.id)).unwrap_or(false);
-        let (icon, label) = if shown { (crate::icons::EYE_OFF, "비밀번호 숨기기") } else { (crate::icons::EYE, "비밀번호 보기") };
+        let strs = crate::strings(ui.ctx());
+        let (icon, label) = if shown { (crate::icons::EYE_OFF, strs.hide_password.clone()) } else { (crate::icons::EYE, strs.show_password.clone()) };
         let (resp, btn) = addon_field(
             ui,
             self.text,
             AddonOpts {
                 id: self.id,
-                name: "비밀번호".into(),
+                text_id: self.text_id,
+                name: self.label.clone().unwrap_or_else(|| strs.password.clone()),
                 prefix: None,
                 suffix: None,
                 leading_icon: self.lock_icon.then_some(crate::icons::LOCK),
-                button: Some((icon, label.to_owned())),
+                button: Some((icon, label)),
                 hint: self.hint.as_deref(),
                 width: self.width,
                 password: !shown,
@@ -283,12 +297,15 @@ pub struct OtpInput<'a> {
     digits_only: bool,
     invalid: bool,
     enabled: bool,
+    label: Option<String>,
 }
 
 impl<'a> OtpInput<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, value: &'a mut String) -> Self {
-        Self { id: Id::unique(("ult-otp", id_salt)), value, length: 6, group: 3, digits_only: true, invalid: false, enabled: true }
+        Self { id: Id::unique(("ult-otp", id_salt)), value, length: 6, group: 3, digits_only: true, invalid: false, enabled: true, label: None }
     }
+    /// 화면 낭독기 이름 (기본: [`Strings::otp_code`](crate::Strings::otp_code))
+    pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
     /// 칸 수 (기본 6)
     pub fn length(mut self, n: usize) -> Self { self.length = n.max(1); self }
     /// 몇 칸마다 "–" (0이면 없음, 기본 3)
@@ -309,7 +326,9 @@ impl<'a> OtpInput<'a> {
         let dash_w = galley(ui, "–", font(ty::S1)).size().x;
         let w = n as f32 * 40.0 + (n - 1 - seps) as f32 * 8.0 + seps as f32 * (12.0 + dash_w + 12.0);
         let (rect, response) = ui.allocate_exact_size(vec2(w, 40.0), Sense::hover());
-        response.widget_info(|| WidgetInfo::labeled(Role::Group, enabled, "인증 번호"));
+        let strs = crate::strings(ui.ctx());
+        let group_label = self.label.clone().unwrap_or_else(|| strs.otp_code.clone());
+        response.widget_info(|| WidgetInfo::labeled(Role::Group, enabled, &group_label));
         let ids: Vec<Id> = (0..n).map(|i| self.id.with(i)).collect();
         let mut x = rect.left();
         let mut rects = Vec::with_capacity(n);
@@ -327,7 +346,7 @@ impl<'a> OtpInput<'a> {
         for i in 0..n {
             let r = ui.interact(rects[i], ids[i], if enabled { Sense::click() } else { Sense::hover() });
             r.widget_info(|| {
-                let mut wi = WidgetInfo::labeled(Role::TextInput, enabled, format!("{}번째 칸", i + 1));
+                let mut wi = WidgetInfo::labeled(Role::TextInput, enabled, (strs.otp_digit)(&group_label, i + 1));
                 wi.current_text_value = Some(chars[i].map(|c| c.to_string()).unwrap_or_default());
                 wi
             });

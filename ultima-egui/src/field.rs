@@ -12,7 +12,7 @@ use crate::util::fade;
 
 const FIELD_INVALID: &str = "ultima.field.invalid";
 
-fn field_invalid(ui: &Ui) -> bool {
+pub(crate) fn field_invalid(ui: &Ui) -> bool {
     ui.data(|d| d.get_temp::<bool>(Id::unique(FIELD_INVALID))).unwrap_or(false)
 }
 
@@ -59,7 +59,7 @@ impl Field {
                         ui.label(RichText::new(" *").font(font(ty::LABEL)).color(col(c.feedback_danger)));
                     } else if self.optional {
                         ui.add_space(4.0);
-                        ui.label(RichText::new("(선택)").font(font(ty::C1)).color(col(c.text_tertiary)));
+                        ui.label(RichText::new(crate::strings(ui.ctx()).optional.clone()).font(font(ty::C1)).color(col(c.text_tertiary)));
                     }
                 });
             }
@@ -96,7 +96,7 @@ fn field_paint(ui: &Ui, c: &Semantic, hovered: bool, focused: bool, invalid: boo
     (bg, col(border))
 }
 
-/// 한 줄 입력 (Figma: Input) — 높이 md 32 · lg 40, 패딩 10, 앞 아이콘은 사방 여백 = 위아래 여백
+/// 한 줄 입력 (Figma: Input) — 높이 sm 28 · md 32 · lg 40, 패딩 10, 앞 아이콘은 사방 여백 = 위아래 여백
 #[must_use = "ui.add(…)로 그려야 해요"]
 pub struct TextInput<'a> {
     text: &'a mut String,
@@ -108,17 +108,19 @@ pub struct TextInput<'a> {
     password: bool,
     width: Option<f32>,
     id_salt: Option<IdSalt>,
+    id: Option<Id>,
+    label: Option<String>,
 }
 
 impl<'a> TextInput<'a> {
     pub fn new(text: &'a mut String) -> Self {
-        Self { text, hint: None, leading: None, size: Size::Md, invalid: false, enabled: true, password: false, width: None, id_salt: None }
+        Self { text, hint: None, leading: None, size: Size::Md, invalid: false, enabled: true, password: false, width: None, id_salt: None, id: None, label: None }
     }
     /// 비었을 때 글자 (text/tertiary)
     pub fn hint(mut self, hint: impl Into<String>) -> Self { self.hint = Some(hint.into()); self }
     /// 앞 아이콘 (검색 등)
     pub fn leading_icon(mut self, icon: char) -> Self { self.leading = Some(icon); self }
-    /// md 32 · lg 40 (sm은 md로)
+    /// sm 28 · md 32 · lg 40
     pub fn size(mut self, s: Size) -> Self { self.size = s; self }
     /// 오류 테두리 ([`Field::error`] 안에서는 자동)
     pub fn invalid(mut self, on: bool) -> Self { self.invalid = on; self }
@@ -127,12 +129,23 @@ impl<'a> TextInput<'a> {
     /// 폭 (기본: 남은 폭)
     pub fn width(mut self, w: f32) -> Self { self.width = Some(w); self }
     pub fn id_salt(mut self, salt: impl AsIdSalt) -> Self { self.id_salt = Some(IdSalt::new(salt)); self }
+    /// 입력칸 Id를 직접 정한다 — 바깥에서 `ui.memory_mut(|m| m.request_focus(id))`로 포커스를 줄 수 있다.
+    /// (`id_salt`보다 우선. 같은 화면에서 겹치지 않게 `Id::unique("…")` · `ui.make_persistent_id(…)`로 만든다)
+    ///
+    /// ```ignore
+    /// let search = egui::Id::unique("app.search");
+    /// ui.add(TextInput::new(&mut q).id(search));
+    /// if ui.input(|i| i.key_pressed(egui::Key::Slash)) { ui.memory_mut(|m| m.request_focus(search)); }
+    /// ```
+    pub fn id(mut self, id: Id) -> Self { self.id = Some(id); self }
+    /// 화면 낭독기 이름 (보이는 라벨이 없을 때)
+    pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
 }
 
 impl Widget for TextInput<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let c = colors(ui.ctx());
-        let h = if self.size == Size::Lg { fd::SIZE_CONTROL_LG } else { fd::SIZE_CONTROL_MD };
+        let h = self.size.height();
         let w = self.width.unwrap_or_else(|| ui.available_width());
         let enabled = self.enabled && ui.is_enabled();
         let invalid = self.invalid || field_invalid(ui);
@@ -155,7 +168,9 @@ impl Widget for TextInput<'_> {
             te = te.hint_text(RichText::new(hint).font(font(ty::B3)).color(col(c.text_tertiary)));
         }
         if let Some(salt) = self.id_salt { te = te.id_salt(salt); }
+        if let Some(id) = self.id { te = te.id(id); }
         let resp = child.add(te);
+        if let Some(l) = &self.label { crate::input_group::name_node(&resp, l); }
         if outer.clicked() { resp.request_focus(); }
         let focused = resp.has_focus();
         let hovered = enabled && (outer.hovered() || resp.hovered());
@@ -173,6 +188,47 @@ impl Widget for TextInput<'_> {
     }
 }
 
+/// 검색 칸 (Figma: Search Input) — 앞 `search` 아이콘, 빈 칸 글자 [`Strings::search_placeholder`](crate::Strings::search_placeholder).
+/// 글자가 있을 때 Esc = 지우기 (한 번 더 Esc면 포커스 해제).
+#[must_use = "ui.add(…)로 그려야 해요"]
+pub struct SearchInput<'a> {
+    text: &'a mut String,
+    hint: Option<String>,
+    size: Size,
+    width: Option<f32>,
+    id: Option<Id>,
+    label: Option<String>,
+    enabled: bool,
+}
+
+impl<'a> SearchInput<'a> {
+    pub fn new(text: &'a mut String) -> Self { Self { text, hint: None, size: Size::Md, width: None, id: None, label: None, enabled: true } }
+    pub fn hint(mut self, h: impl Into<String>) -> Self { self.hint = Some(h.into()); self }
+    /// sm 28 · md 32 · lg 40
+    pub fn size(mut self, s: Size) -> Self { self.size = s; self }
+    pub fn width(mut self, w: f32) -> Self { self.width = Some(w); self }
+    /// 입력칸 Id (바깥에서 포커스 주기 — ⌘F · / 같은 단축키) — [`TextInput::id`]와 같음
+    pub fn id(mut self, id: Id) -> Self { self.id = Some(id); self }
+    /// 화면 낭독기 이름 (기본: 빈 칸 글자)
+    pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
+    pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+}
+
+impl Widget for SearchInput<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let strs = crate::strings(ui.ctx());
+        let hint = self.hint.unwrap_or_else(|| strs.search_placeholder.clone());
+        let id = self.id.unwrap_or_else(|| ui.next_auto_id().with("ult-search"));
+        if !self.text.is_empty() && ui.memory(|m| m.has_focus(id)) && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            self.text.clear();
+        }
+        let mut t = TextInput::new(self.text).leading_icon(crate::icons::SEARCH).hint(hint.clone()).size(self.size).enabled(self.enabled).id(id)
+            .label(self.label.unwrap_or(hint));
+        if let Some(w) = self.width { t = t.width(w); }
+        ui.add(t)
+    }
+}
+
 /// 여러 줄 입력 (Figma: Textarea) — 최소 높이 96, 패딩 10
 #[must_use = "ui.add(…)로 그려야 해요"]
 pub struct TextArea<'a> {
@@ -182,10 +238,13 @@ pub struct TextArea<'a> {
     invalid: bool,
     enabled: bool,
     width: Option<f32>,
+    id: Option<Id>,
 }
 
 impl<'a> TextArea<'a> {
-    pub fn new(text: &'a mut String) -> Self { Self { text, hint: None, rows: 4, invalid: false, enabled: true, width: None } }
+    pub fn new(text: &'a mut String) -> Self { Self { text, hint: None, rows: 4, invalid: false, enabled: true, width: None, id: None } }
+    /// 입력칸 Id (바깥에서 포커스 주기) — [`TextInput::id`]와 같음
+    pub fn id(mut self, id: Id) -> Self { self.id = Some(id); self }
     pub fn hint(mut self, hint: impl Into<String>) -> Self { self.hint = Some(hint.into()); self }
     /// 기본 줄 수 (최소 높이 96은 항상 지킨다)
     pub fn rows(mut self, rows: usize) -> Self { self.rows = rows; self }
@@ -214,6 +273,7 @@ impl Widget for TextArea<'_> {
                 .desired_width(w - 22.0)
                 .desired_rows(self.rows)
                 .min_size(vec2(w - 22.0, min_h));
+            if let Some(id) = self.id { te = te.id(id); }
             if let Some(hint) = &self.hint {
                 te = te.hint_text(RichText::new(hint).font(font(ty::B3)).color(col(c.text_tertiary)));
             }

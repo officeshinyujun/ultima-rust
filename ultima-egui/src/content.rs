@@ -140,12 +140,14 @@ pub fn code(ui: &mut Ui, text: impl Into<String>) -> Response {
 
 /// 코드 블록 (Figma: Code Block) — surface-1 + border/subtle, radius lg. 헤더 36 (파일명 C1 tertiary · 복사 버튼),
 /// 본문 패딩 12 16, 고정폭 13/20, 가로 스크롤, 줄 번호 옵션. 복사하면 2초 동안 체크 아이콘.
+/// `.language("rust")`면 문법 색 (ts · tsx · js · json · rust · css · html · bash · python, 기본은 색 없음).
 #[must_use = "show(ui)로 그려야 해요"]
 pub struct CodeBlock {
     code: String,
     title: Option<String>,
     line_numbers: bool,
     id_salt: Option<Id>,
+    language: Option<crate::highlight::Lang>,
 }
 
 /// [`CodeBlock::show`] 결과
@@ -156,7 +158,9 @@ pub struct CodeBlockResponse {
 }
 
 impl CodeBlock {
-    pub fn new(code: impl Into<String>) -> Self { Self { code: code.into(), title: None, line_numbers: false, id_salt: None } }
+    pub fn new(code: impl Into<String>) -> Self { Self { code: code.into(), title: None, line_numbers: false, id_salt: None, language: None } }
+    /// 문법 색 언어 (`"ts"` · `"tsx"` · `"js"` · `"json"` · `"rust"` · `"css"` · `"html"` · `"bash"` · `"python"` …). 모르는 이름이면 색 없음
+    pub fn language(mut self, lang: &str) -> Self { self.language = crate::highlight::Lang::from_name(lang); self }
     /// 헤더 왼쪽 파일명 · 언어
     pub fn title(mut self, t: impl Into<String>) -> Self { self.title = Some(t.into()); self }
     pub fn line_numbers(mut self, on: bool) -> Self { self.line_numbers = on; self }
@@ -185,7 +189,7 @@ impl CodeBlock {
                     }
                     ui.painter().hline(hr.x_range(), hr.bottom() - 0.5, Stroke::new(1.0, col(c.border_subtle)));
                     let br = Rect::from_center_size(pos2(hr.right() - 4.0 - 14.0, hr.center().y), vec2(28.0, 28.0));
-                    let (ic, label) = if showing_check { (crate::icons::CHECK, "복사됨") } else { (crate::icons::COPY, "코드 복사") };
+                    let (ic, label) = if showing_check { (crate::icons::CHECK, crate::strings(ui.ctx()).copied.clone()) } else { (crate::icons::COPY, crate::strings(ui.ctx()).copy_code.clone()) };
                     if crate::util::place(ui, br, |ui| ui.add(IconButton::new(ic, label).size(Size::Sm))).clicked() {
                         ui.ctx().copy_text(self.code.clone());
                         ui.data_mut(|d| d.insert_temp(id, now));
@@ -212,9 +216,29 @@ impl CodeBlock {
                             }
                             egui::ScrollArea::horizontal().id_salt(id.with("scroll")).show(ui, |ui| {
                                 let mut job = egui::text::LayoutJob::default();
-                                let mut f = egui::TextFormat::simple(mono(13.0), col(c.text_primary));
-                                f.line_height = Some(line_h);
-                                job.append(&self.code, 0.0, f);
+                                let fmt = |color: egui::Color32| {
+                                    let mut f = egui::TextFormat::simple(mono(13.0), color);
+                                    f.line_height = Some(line_h);
+                                    f
+                                };
+                                match self.language {
+                                    Some(lang) => {
+                                        use crate::highlight::Tok;
+                                        for (range, t) in crate::highlight::tokenize(&self.code, lang) {
+                                            let color = match t {
+                                                Tok::Comment => c.text_tertiary,
+                                                Tok::Str => c.feedback_success,
+                                                Tok::Number => c.feedback_warning,
+                                                Tok::Keyword => c.brand_fg,
+                                                Tok::Function => c.feedback_info,
+                                                Tok::Punct => c.text_secondary,
+                                                Tok::Type | Tok::Plain => c.text_primary,
+                                            };
+                                            job.append(&self.code[range], 0.0, fmt(col(color)));
+                                        }
+                                    }
+                                    None => job.append(&self.code, 0.0, fmt(col(c.text_primary))),
+                                }
                                 job.wrap.max_width = f32::INFINITY;
                                 let g = ui.painter().layout_job(job);
                                 let (cr, _) = ui.allocate_exact_size(g.size(), Sense::hover());
@@ -357,7 +381,8 @@ impl Timeline {
             let y1 = b.top() - 4.0;
             if y1 > y0 { ui.painter().vline(a.center().x.round() + 0.5, y0..=y1, Stroke::new(1.0, col(c.border_subtle))); }
         }
-        resp.widget_info(|| WidgetInfo::labeled(Role::Feed, true, "활동 기록"));
+        let name = crate::strings(&resp.ctx).activity.clone();
+        resp.widget_info(|| WidgetInfo::labeled(Role::Feed, true, &name));
         resp
     }
 }
@@ -403,6 +428,7 @@ impl<'a> InlineEdit<'a> {
 
     pub fn show(self, ui: &mut Ui) -> InlineEditResponse {
         let c = colors(ui.ctx());
+        let strs = crate::strings(ui.ctx());
         let enabled = self.enabled && ui.is_enabled();
         let mut st: EditState = ui.data(|d| d.get_temp(self.id)).unwrap_or_default();
         let mut committed = false;
@@ -412,7 +438,7 @@ impl<'a> InlineEdit<'a> {
             let h = (g.size().y + 4.0).max(self.text_style.line_height + 4.0);
             let w = 6.0 + g.size().x + 6.0 + 14.0 + 6.0;
             let (rect, r) = ui.allocate_exact_size(vec2(w, h), if enabled { Sense::click() } else { Sense::hover() });
-            r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, format!("{} 이름 바꾸기", self.value)));
+            r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, (strs.rename)(self.value)));
             let hot = enabled && (r.hovered() || r.has_focus());
             let p = ui.painter();
             if hot { p.rect_filled(rect, radius(fd::RADIUS_SM), hover_fill(ui)); }
@@ -448,7 +474,7 @@ impl<'a> InlineEdit<'a> {
                     .desired_width(inner.width())
                     .align(Align2::LEFT_CENTER),
             );
-            crate::input_group::name_node(&te, "새 이름");
+            crate::input_group::name_node(&te, &strs.new_name);
             if st.focus_once {
                 te.request_focus();
                 st.focus_once = false;
@@ -458,8 +484,8 @@ impl<'a> InlineEdit<'a> {
                 bg_idx,
                 egui::epaint::RectShape::new(field, radius(fd::RADIUS_MD), col(c.bg_field), Stroke::new(1.0, col(if focused { c.border_focus } else { c.border_default })), StrokeKind::Inside),
             );
-            let ok = crate::util::place(ui, ok_r, |ui| ui.add(IconButton::new(crate::icons::CHECK, "저장").size(Size::Sm)));
-            let cancel = crate::util::place(ui, x_r, |ui| ui.add(IconButton::new(crate::icons::X, "취소").size(Size::Sm)));
+            let ok = crate::util::place(ui, ok_r, |ui| ui.add(IconButton::new(crate::icons::CHECK, strs.save.clone()).size(Size::Sm)));
+            let cancel = crate::util::place(ui, x_r, |ui| ui.add(IconButton::new(crate::icons::X, strs.cancel.clone()).size(Size::Sm)));
             let (enter, esc) = ui.input(|i| (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
             let over_buttons = ui.rect_contains_pointer(ok_r) || ui.rect_contains_pointer(x_r);
             let mut commit = ok.clicked() || (te.lost_focus() && enter);

@@ -110,7 +110,7 @@ fn otp_paste_and_backspace() {
         if OtpInput::new("otp", &mut s.v).show(ui).completed { s.completed = true; }
     });
     h.run();
-    h.get_by_label("1번째 칸").focus();
+    h.get_by_label("인증 코드 1번째 자리").focus();
     h.run();
     h.event(egui::Event::Paste("48-29a13".into())); // 숫자만 남김
     h.run();
@@ -126,7 +126,7 @@ fn otp_paste_and_backspace() {
     h.key_press(egui::Key::Backspace);
     h.run();
     assert_eq!(h.state().v, "482");
-    h.get_by_label("4번째 칸").focus();
+    h.get_by_label("인증 코드 4번째 자리").focus();
     h.run();
     h.event(egui::Event::Text("7".into()));
     h.run();
@@ -139,7 +139,7 @@ fn resizable_keyboard() {
         Resizable::horizontal("r", sizes).limits([(20.0, 50.0), (50.0, 80.0)]).height(120.0).show(ui, |ui, i| { ui.label(format!("패널 {i}")); });
     });
     h.run();
-    h.get_by_label("패널 크기 조절").focus();
+    h.get_by_label("크기 조절").focus();
     h.run();
     h.key_press(egui::Key::ArrowRight);
     h.run();
@@ -187,7 +187,7 @@ fn code_copy_switches_icon() {
     h.run();
     h.get_by_label("코드 복사").click();
     h.run();
-    assert!(h.query_by_label("복사됨").is_some());
+    assert!(h.query_by_label("복사했어요").is_some());
 }
 
 #[test]

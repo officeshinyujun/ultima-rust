@@ -48,13 +48,14 @@ impl<'a> Pagination<'a> {
 impl Widget for Pagination<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let c = colors(ui.ctx());
+        let strs = crate::strings(ui.ctx());
         let count = self.count.max(1);
         *self.page = (*self.page).clamp(1, count);
         let cur = *self.page;
         let mut changed = false;
         let mut inner = ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
-            let prev = ui.add(IconButton::new(crate::icons::CHEVRON_LEFT, "이전 페이지").enabled(cur > 1));
+            let prev = ui.add(IconButton::new(crate::icons::CHEVRON_LEFT, strs.previous_page.clone()).enabled(cur > 1));
             if prev.clicked() { *self.page = cur - 1; changed = true; }
             for it in pagination_range(cur, count, self.sibling, self.boundary) {
                 match it {
@@ -67,7 +68,7 @@ impl Widget for Pagination<'_> {
                         let g = galley(ui, n.to_string(), font(if current { ty::B4 } else { ty::B3 }));
                         let w = (g.size().x + 16.0).max(fd::SIZE_CONTROL_MD);
                         let (rect, r) = ui.allocate_exact_size(vec2(w, fd::SIZE_CONTROL_MD), Sense::click());
-                        r.widget_info(|| WidgetInfo::selected(Role::Button, true, current, format!("{n} 페이지")));
+                        r.widget_info(|| WidgetInfo::selected(Role::Button, true, current, (strs.page_n)(n)));
                         let rr = radius(fd::RADIUS_MD);
                         if current { ui.painter().rect_filled(rect, rr, col(c.state_selected)); } else if r.hovered() { ui.painter().rect_filled(rect, rr, hover_fill(ui)); }
                         let fg = if current { col(c.text_primary) } else { col(c.text_secondary) };
@@ -78,7 +79,7 @@ impl Widget for Pagination<'_> {
                     }
                 }
             }
-            let next = ui.add(IconButton::new(crate::icons::CHEVRON_RIGHT, "다음 페이지").enabled(cur < count));
+            let next = ui.add(IconButton::new(crate::icons::CHEVRON_RIGHT, strs.next_page.clone()).enabled(cur < count));
             if next.clicked() { *self.page = cur + 1; changed = true; }
         });
         if changed { inner.response.mark_changed(); }
@@ -132,7 +133,8 @@ impl Widget for Stepper {
         let line_w = if lines > 0.0 { ((w - steps_w) / lines - 16.0).max(16.0) } else { 0.0 };
         let h = metas.iter().map(|m| m.0.size().y + m.1.as_ref().map(|g| g.size().y).unwrap_or(0.0)).fold(dot, f32::max);
         let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-        resp.widget_info(|| WidgetInfo::labeled(Role::List, true, "단계"));
+        let name = crate::strings(ui.ctx()).stepper.clone();
+        resp.widget_info(|| WidgetInfo::labeled(Role::List, true, &name));
         let p = ui.painter();
         let cy = rect.center().y;
         let mut x = rect.left();

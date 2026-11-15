@@ -100,6 +100,7 @@ impl Widget for Calendar<'_> {
             CalendarValue::Range(v) => v.map(|r| r.0).unwrap_or(self.today),
         };
         let mut view: Date = ui.data(|d| d.get_temp(self.id)).unwrap_or(Date::new(anchor.year, anchor.month, 1));
+        let strs = crate::strings(ui.ctx());
         let resp = Frame::new().inner_margin(Margin::same(12)).show(ui, |ui| ui.vertical(|ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             ui.set_width(32.0 * 7.0);
@@ -107,17 +108,17 @@ impl Widget for Calendar<'_> {
             ui.horizontal(|ui| {
                 ui.set_height(32.0);
                 ui.add_space(4.0);
-                ui.label(egui::RichText::new(format!("{}년 {}월", view.year, view.month)).font(font(ty::B4)).color(col(c.text_primary)));
+                ui.label(egui::RichText::new((strs.month_title)(view.year, view.month)).font(font(ty::B4)).color(col(c.text_primary)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    if ui.add(IconButton::new(crate::icons::CHEVRON_RIGHT, "다음 달").size(Size::Sm)).clicked() { view = view.add_months(1); }
-                    if ui.add(IconButton::new(crate::icons::CHEVRON_LEFT, "이전 달").size(Size::Sm)).clicked() { view = view.add_months(-1); }
+                    if ui.add(IconButton::new(crate::icons::CHEVRON_RIGHT, strs.next_month.clone()).size(Size::Sm)).clicked() { view = view.add_months(1); }
+                    if ui.add(IconButton::new(crate::icons::CHEVRON_LEFT, strs.previous_month.clone()).size(Size::Sm)).clicked() { view = view.add_months(-1); }
                 });
             });
             // 요일 24
             let (wr, _) = ui.allocate_exact_size(vec2(32.0 * 7.0, 24.0), Sense::hover());
-            for (i, w) in ["일", "월", "화", "수", "목", "금", "토"].iter().enumerate() {
-                ui.painter().text(pos2(wr.left() + 16.0 + 32.0 * i as f32, wr.center().y), Align2::CENTER_CENTER, *w, font(ty::C1), col(c.text_tertiary));
+            for (i, w) in strs.weekdays_short.iter().enumerate() {
+                ui.painter().text(pos2(wr.left() + 16.0 + 32.0 * i as f32, wr.center().y), Align2::CENTER_CENTER, w, font(ty::C1), col(c.text_tertiary));
             }
             // 날짜 6주
             let first = Date::new(view.year, view.month, 1);
@@ -129,6 +130,8 @@ impl Widget for Calendar<'_> {
                 let disabled = self.min.is_some_and(|m| d < m) || self.max.is_some_and(|m| d > m);
                 let r = ui.interact(cell, self.id.with(("day", d.to_days())), if disabled { Sense::hover() } else { Sense::click() });
                 let outside = d.month != view.month;
+                let today = d == self.today;
+                r.widget_info(|| WidgetInfo::labeled(Role::Button, !disabled, (strs.date_label)(d.year, d.month, d.day, d.weekday(), today)));
                 let (selected, in_range) = match &self.value {
                     CalendarValue::Single(v) => (**v == Some(d), false),
                     CalendarValue::Range(v) => match v {
@@ -166,7 +169,7 @@ impl Widget for Calendar<'_> {
             }
         }));
         ui.data_mut(|d| d.insert_temp(self.id, view));
-        resp.response.widget_info(|| WidgetInfo::labeled(Role::Grid, true, format!("{}년 {}월", view.year, view.month)));
+        resp.response.widget_info(|| WidgetInfo::labeled(Role::Grid, true, (strs.month_title)(view.year, view.month)));
         resp.response
     }
 }
@@ -175,16 +178,17 @@ impl Widget for Calendar<'_> {
 pub struct DatePicker<'a> {
     id: Id,
     value: CalendarValue<'a>,
-    placeholder: String,
+    placeholder: Option<String>,
     width: f32,
     today: Option<Date>,
 }
 
 impl<'a> DatePicker<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, value: CalendarValue<'a>) -> Self {
-        Self { id: Id::unique(id_salt), value, placeholder: "날짜 선택".into(), width: 248.0, today: None }
+        Self { id: Id::unique(id_salt), value, placeholder: None, width: 248.0, today: None }
     }
-    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = p.into(); self }
+    /// 기본: [`Strings::pick_date`](crate::Strings::pick_date) · 기간이면 [`Strings::pick_range`](crate::Strings::pick_range)
+    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = Some(p.into()); self }
     pub fn width(mut self, w: f32) -> Self { self.width = w; self }
     pub fn today(mut self, d: Date) -> Self { self.today = Some(d); self }
 }
@@ -193,6 +197,8 @@ impl Widget for DatePicker<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let ctx = ui.ctx().clone();
         let c = colors(&ctx);
+        let strs = crate::strings(&ctx);
+        let placeholder = self.placeholder.clone().unwrap_or_else(|| if matches!(self.value, CalendarValue::Range(_)) { strs.pick_range.clone() } else { strs.pick_date.clone() });
         let text = match &self.value {
             CalendarValue::Single(v) => v.map(|d| d.format()),
             CalendarValue::Range(v) => v.map(|(a, b)| match b {
@@ -208,7 +214,7 @@ impl Widget for DatePicker<'_> {
         p.text(pos2(rect.left() + 8.0 + 8.0, rect.center().y), Align2::CENTER_CENTER, crate::icons::CALENDAR, icon_font(16.0), col(c.icon_secondary));
         match &text {
             Some(t) => p.text(pos2(rect.left() + 8.0 + 16.0 + 8.0, rect.center().y), Align2::LEFT_CENTER, t, font(ty::B3), col(c.text_primary)),
-            None => p.text(pos2(rect.left() + 8.0 + 16.0 + 8.0, rect.center().y), Align2::LEFT_CENTER, &self.placeholder, font(ty::B3), col(c.text_tertiary)),
+            None => p.text(pos2(rect.left() + 8.0 + 16.0 + 8.0, rect.center().y), Align2::LEFT_CENTER, &placeholder, font(ty::B3), col(c.text_tertiary)),
         };
         if resp.clicked() { open = !open; }
         let is_range = matches!(self.value, CalendarValue::Range(_));
@@ -236,7 +242,7 @@ impl Widget for DatePicker<'_> {
             }
         }
         ctx.data_mut(|d| d.insert_temp(self.id.with("open"), open));
-        resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, text.clone().unwrap_or(self.placeholder.clone())));
+        resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, text.clone().unwrap_or(placeholder.clone())));
         resp
     }
 }

@@ -218,10 +218,16 @@ pub fn gallery(ui: &mut egui::Ui) {
         ui.allocate_ui(egui::vec2(820.0, 0.0), |ui| {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 12.0;
-                CodeBlock::new("use ultima_egui::prelude::*;\n\nultima_egui::install(ctx);\nui.add(Button::new(\"업로드\").secondary().leading_icon(icons::UPLOAD));")
+                CodeBlock::new("use ultima_egui::prelude::*;\n\n// 앱 시작 때 한 번\nfn setup(ctx: &egui::Context) {\n    ultima_egui::install(ctx);\n    let size: f32 = 32.0;\n}\nui.add(Button::new(\"업로드\").secondary().leading_icon(icons::UPLOAD));")
                     .title("main.rs")
+                    .language("rust")
                     .line_numbers(true)
                     .id_salt("demo-code")
+                    .show(ui);
+                CodeBlock::new("import { Button } from 'ultima-ds';\n\nexport function Upload({ count = 3 }: { count?: number }) {\n  return <Button variant=\"secondary\">업로드 {count}</Button>; // 보조\n}")
+                    .title("Upload.tsx")
+                    .language("tsx")
+                    .id_salt("demo-code-ts")
                     .show(ui);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;

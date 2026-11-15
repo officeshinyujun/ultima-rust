@@ -82,10 +82,65 @@ impl Widget for MenuItem {
             rx -= 16.0 + 8.0;
         }
         if let Some(h) = &self.hint {
-            p.text(pos2(rx, cy), Align2::RIGHT_CENTER, h, font(ty::C1), fade(col(c.text_tertiary), a));
+            // 단축키 기호(⌘ ⇧ ⌥ ↵ …)는 lucide로 바꿔 그린다
+            let g = ui.fonts_mut(|f| f.layout_job(crate::util::key_job(h, font(ty::C1), fade(col(c.text_tertiary), a))));
+            p.galley(pos2(rx - g.size().x, cy - g.size().y / 2.0), g, fade(col(c.text_tertiary), a));
         }
         if enabled { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp }
     }
+}
+
+/// 하위 메뉴 (Figma: Menu Item `Submenu=true`). [`dropdown_menu`] · [`context_menu`] · 다른 `sub_menu` 안에서.
+///
+/// 트리거 = 메뉴 항목 + 오른쪽 chevron-right(icon-sm, text/tertiary), 열려 있는 동안 hover 배경 유지.
+/// 패널 = 메뉴와 같은 틀, 부모 메뉴 바깥 가장자리 + 4, 첫 항목이 트리거와 같은 줄(위 −5). 오른쪽에 자리가 없으면 왼쪽으로.
+/// 마우스를 올리면 · → · Enter/Space로 열리고 ← · Esc로 닫힌다 (egui 하위 메뉴 동작). 잎 항목을 고르면 전체가 닫힌다.
+///
+/// ```ignore
+/// dropdown_menu(&r, 220.0, |ui| {
+///     sub_menu(ui, "가져오기", Some(icons::IMPORT), |ui| {
+///         if ui.add(MenuItem::new("OBJ")).clicked() { … }
+///     });
+/// });
+/// ```
+pub fn sub_menu<R>(ui: &mut Ui, label: impl Into<String>, icon: Option<char>, content: impl FnOnce(&mut Ui) -> R) -> Option<InnerResponse<R>> {
+    sub_menu_width(ui, label, icon, 220.0, content)
+}
+
+/// [`sub_menu`]와 같고 패널 폭(기본 220)을 정한다
+pub fn sub_menu_width<R>(ui: &mut Ui, label: impl Into<String>, icon: Option<char>, width: f32, content: impl FnOnce(&mut Ui) -> R) -> Option<InnerResponse<R>> {
+    let label = label.into();
+    let c = colors(ui.ctx());
+    let enabled = ui.is_enabled();
+    let w = ui.available_width().max(160.0);
+    let bg_idx = ui.painter().add(Shape::Noop);
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, fd::SIZE_CONTROL_MD), if enabled { Sense::click() } else { Sense::hover() });
+    let inner = egui::containers::menu::SubMenu::new()
+        .config(egui::containers::menu::MenuConfig::new().submenu_gap(4.0).style(menu_style))
+        .show(ui, &resp, |ui| {
+            ui.set_width(width - 8.0);
+            content(ui)
+        });
+    let open = inner.is_some();
+    resp.widget_info(|| WidgetInfo::labeled(Role::MenuItem, enabled, &label));
+    ui.ctx().accesskit_node_builder(resp.id, |b| {
+        b.set_has_popup(egui::accesskit::HasPopup::Menu);
+        b.set_expanded(open);
+    });
+    let hot = enabled && (open || resp.hovered() || resp.has_focus());
+    let p = ui.painter();
+    if hot { p.set(bg_idx, egui::epaint::RectShape::filled(rect, radius(fd::RADIUS_MD), hover_fill(ui))); }
+    let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
+    let mut x = rect.left() + 8.0;
+    let cy = rect.center().y;
+    if let Some(ic) = icon {
+        p.text(pos2(x + 8.0, cy), Align2::CENTER_CENTER, ic, icon_font(fd::SIZE_ICON_SM), fade(col(if hot { c.icon_primary } else { c.icon_secondary }), a));
+        x += 16.0 + 8.0;
+    }
+    p.text(pos2(x, cy), Align2::LEFT_CENTER, &label, font(ty::B3), fade(col(c.text_primary), a));
+    p.text(pos2(rect.right() - 8.0 - 8.0, cy), Align2::CENTER_CENTER, crate::icons::CHEVRON_RIGHT, icon_font(fd::SIZE_ICON_SM), fade(col(c.text_tertiary), a));
+    if enabled { resp.on_hover_cursor(egui::CursorIcon::PointingHand); }
+    inner
 }
 
 /// 메뉴 항목 묶음 사이 구분선
@@ -97,7 +152,7 @@ pub fn menu_separator(ui: &mut Ui) {
     ui.painter().hline((rect.left() - 4.0)..=(rect.right() + 4.0), y, Stroke::new(1.0, col(c.border_subtle)));
 }
 
-/// 버튼 아래 메뉴 (Figma: Dropdown Menu). 항목을 누르면 닫힌다.
+/// 버튼 아래 메뉴 (Figma: Dropdown Menu). 트리거와 사이 6. 항목을 누르면 닫힌다.
 ///
 /// ```ignore
 /// let r = ui.add(Button::new("정렬").secondary().trailing_icon(icons::CHEVRON_DOWN));
@@ -107,7 +162,7 @@ pub fn dropdown_menu<R>(trigger: &Response, width: f32, content: impl FnOnce(&mu
     Popup::menu(trigger)
         .frame(popup_frame(&trigger.ctx))
         .style(menu_style)
-        .gap(4.0)
+        .gap(6.0)
         .width(width - 8.0)
         .align(RectAlign::BOTTOM_START)
         .show(content)
@@ -163,13 +218,13 @@ impl TooltipExt for Response {
 }
 
 // ───────────────────────── Popover
-/// 트리거에 붙는 패널 (Figma: Popover). surface-2 + border/default + Shadow/400, 패딩 16, 폭 280. 바깥 클릭 · Esc로 닫힘
+/// 트리거에 붙는 패널 (Figma: Popover). surface-2 + border/default + Shadow/400, 패딩 16, 폭 280, 트리거와 사이 6. 바깥 클릭 · Esc로 닫힘
 pub fn popover<R>(trigger: &Response, width: f32, content: impl FnOnce(&mut Ui) -> R) -> Option<InnerResponse<R>> {
     let frame = popup_frame(&trigger.ctx).inner_margin(Margin::same(16));
     Popup::from_toggle_button_response(trigger)
         .frame(frame)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-        .gap(4.0)
+        .gap(6.0)
         .width(width - 32.0)
         .align(RectAlign::BOTTOM_START)
         .style(|s: &mut egui::Style| s.spacing.item_spacing = vec2(8.0, 12.0))
@@ -192,12 +247,15 @@ pub struct Dialog {
     description: Option<String>,
     size: DialogSize,
     dismissible: bool,
+    close_label: Option<String>,
 }
 
 impl Dialog {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, title: impl Into<String>) -> Self {
-        Self { id: Id::unique(id_salt), title: title.into(), description: None, size: DialogSize::Sm, dismissible: true }
+        Self { id: Id::unique(id_salt), title: title.into(), description: None, size: DialogSize::Sm, dismissible: true, close_label: None }
     }
+    /// 닫기 버튼 이름 · 툴팁 (기본: [`Strings::close`](crate::Strings::close))
+    pub fn close_label(mut self, l: impl Into<String>) -> Self { self.close_label = Some(l.into()); self }
     /// 제목 아래 설명
     pub fn description(mut self, d: impl Into<String>) -> Self { self.description = Some(d.into()); self }
     pub fn size(mut self, s: DialogSize) -> Self { self.size = s; self }
@@ -215,6 +273,7 @@ impl Dialog {
             .corner_radius(radius(fd::RADIUS_XL))
             .inner_margin(Margin::same(24))
             .shadow(shadow(sh::S700));
+        let close_label = self.close_label.clone().unwrap_or_else(|| crate::strings(ctx).close.clone());
         let mut close = false;
         let resp = Modal::new(self.id).frame(frame).backdrop_color(fade(col(c.bg_overlay), 0.6)).show(ctx, |ui| {
             ui.set_width(w - 48.0);
@@ -222,7 +281,7 @@ impl Dialog {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(&self.title).font(font(ty::S1)).color(col(c.text_primary)));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add(IconButton::new(crate::icons::X, "닫기").size(Size::Sm)).clicked() { close = true; }
+                    if ui.add(IconButton::new(crate::icons::X, close_label).size(Size::Sm)).clicked() { close = true; }
                 });
             });
             if let Some(d) = &self.description {
@@ -263,12 +322,15 @@ pub struct Drawer {
     size: DrawerSize,
     left: bool,
     dismissible: bool,
+    close_label: Option<String>,
 }
 
 impl Drawer {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, title: impl Into<String>) -> Self {
-        Self { id: Id::unique(id_salt), title: title.into(), size: DrawerSize::Md, left: false, dismissible: true }
+        Self { id: Id::unique(id_salt), title: title.into(), size: DrawerSize::Md, left: false, dismissible: true, close_label: None }
     }
+    /// 닫기 버튼 이름 · 툴팁 (기본: [`Strings::close`](crate::Strings::close))
+    pub fn close_label(mut self, l: impl Into<String>) -> Self { self.close_label = Some(l.into()); self }
     pub fn size(mut self, s: DrawerSize) -> Self { self.size = s; self }
     /// 왼쪽에서 (기본 오른쪽)
     pub fn left(mut self) -> Self { self.left = true; self }
@@ -279,6 +341,7 @@ impl Drawer {
         let t = ctx.animate_bool_with_time(self.id.with("anim"), *open, 0.2);
         if t <= 0.0 { return None; }
         let c = colors(ctx);
+        let close_label = self.close_label.clone().unwrap_or_else(|| crate::strings(ctx).close.clone());
         let w = match self.size { DrawerSize::Sm => 320.0, DrawerSize::Md => 400.0, DrawerSize::Lg => 560.0 };
         let screen = ctx.content_rect();
         // 배경
@@ -306,7 +369,7 @@ impl Drawer {
                 let (hr, _) = ui.allocate_exact_size(vec2(w, 56.0), Sense::hover());
                 ui.painter().text(pos2(hr.left() + 24.0, hr.center().y), Align2::LEFT_CENTER, &self.title, font(ty::S1), col(c.text_primary));
                 let br = egui::Rect::from_center_size(pos2(hr.right() - 16.0 - 14.0, hr.center().y), vec2(28.0, 28.0));
-                if crate::util::place(ui, br, |ui| ui.add(IconButton::new(crate::icons::X, "닫기").size(Size::Sm))).clicked() { close = true; }
+                if crate::util::place(ui, br, |ui| ui.add(IconButton::new(crate::icons::X, close_label).size(Size::Sm))).clicked() { close = true; }
                 // 본문
                 let foot_h = if footer.is_some() { 64.0 } else { 0.0 };
                 let body_h = (screen.height() - 56.0 - foot_h).max(0.0);

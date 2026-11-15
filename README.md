@@ -33,6 +33,18 @@ ultima_egui::show_toasts(ctx); // 프레임 마지막에
 - 색은 `ultima_egui::colors(ctx)` (지금 테마의 semantic), 글꼴은 `font(tokens::typography::B3)`.
 - 아이콘은 lucide 폰트: `icons::FOLDER` 같은 `char` 상수 (2,300여 개).
 - 떠 있는 면(팝업 · 메뉴 · 모달) 안에서는 hover가 자동으로 `state/hover-raised`로 바뀝니다.
+- 위젯 안 문구(닫기 · 지우기 · 화면 낭독기 이름 · 명령 메뉴 안내 …)는 `Strings` — 기본 한국어.
+  영어 UI는 `ultima_egui::set_strings(ctx, Strings::english())`, 일부만 바꾸려면 `Strings { close: "Dismiss".into(), ..Strings::english() }`.
+  위젯마다 있는 빌더(`.close_label()` · `.label()` · `.remove_label()` · `.placeholder()`)가 이깁니다.
+
+```rust
+ui.add(DragValue::new(&mut yaw).prefix("Y").suffix("°").range(-180.0..=180.0)); // 끌어서 값 조절, 클릭하면 입력
+let search = egui::Id::unique("app.search");
+ui.add(SearchInput::new(&mut q).id(search));                                   // 바깥에서 포커스: request_focus(search)
+Window::new("settings", "설정").open(&mut show).resizable(true).show(ctx, |ui| { /* … */ }); // 모달 아닌 도구 창
+dropdown_menu(&r, 220.0, |ui| { sub_menu(ui, "가져오기", Some(icons::IMPORT), |ui| { ui.add(MenuItem::new("OBJ")); }); });
+ui.add(ColorPicker::new(&mut color).alpha(true).swatches(&[/* … */]));
+```
 
 ## 갤러리 · 스냅샷
 

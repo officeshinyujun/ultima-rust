@@ -377,7 +377,7 @@ pub fn split_button(
 ) -> bool {
     let mut main = GroupButton::new(text);
     if let Some(ic) = icon { main = main.icon(ic); }
-    let g = button_group(ui, id_salt, Size::Md, [main, GroupButton::icon_only(crate::icons::CHEVRON_DOWN, "더 보기")]);
+    let g = button_group(ui, id_salt, Size::Md, [main, GroupButton::icon_only(crate::icons::CHEVRON_DOWN, crate::strings(ui.ctx()).more_options.clone())]);
     if let Some(r) = g.responses.get(1) {
         crate::overlay::dropdown_menu(r, menu_width, menu);
     }

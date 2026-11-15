@@ -90,10 +90,13 @@ pub struct Tag {
     color: TagColor,
     dot: bool,
     removable: bool,
+    remove_label: Option<String>,
 }
 
 impl Tag {
-    pub fn new(text: impl Into<String>) -> Self { Self { text: text.into(), color: TagColor::Neutral, dot: true, removable: false } }
+    pub fn new(text: impl Into<String>) -> Self { Self { text: text.into(), color: TagColor::Neutral, dot: true, removable: false, remove_label: None } }
+    /// × 버튼 화면 낭독기 이름 (기본: [`Strings::remove_item`](crate::Strings::remove_item))
+    pub fn remove_label(mut self, l: impl Into<String>) -> Self { self.remove_label = Some(l.into()); self }
     pub fn color(mut self, c: TagColor) -> Self { self.color = c; self }
     /// 앞 점 (기본 켬)
     pub fn dot(mut self, on: bool) -> Self { self.dot = on; self }
@@ -124,7 +127,8 @@ impl Tag {
             let xr = Rect::from_center_size(pos2(x + 6.0, cy), vec2(12.0, 12.0));
             let id = response.id.with("remove");
             let r = ui.interact(xr.expand(2.0), id, Sense::click());
-            r.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("{} 지우기", self.text)));
+            let label = self.remove_label.clone().unwrap_or_else(|| (crate::strings(ui.ctx()).remove_item)(&self.text));
+            r.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
             let a = if r.hovered() { 1.0 } else { 0.8 };
             p.text(xr.center(), Align2::CENTER_CENTER, crate::icons::X, icon_font(12.0), fade(fg, a));
             if r.has_focus() { paint_focus_ring(ui, xr, radius(fd::RADIUS_XS)); }

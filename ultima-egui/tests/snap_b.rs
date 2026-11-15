@@ -75,7 +75,7 @@ fn pagination_next() {
     h.get_by_label("다음 페이지").click();
     h.run();
     assert_eq!(*h.state(), 6);
-    h.get_by_label("20 페이지").click();
+    h.get_by_label("20페이지").click(); // 웹과 같은 이름 (Strings::page_n)
     h.run();
     assert_eq!(*h.state(), 20);
 }

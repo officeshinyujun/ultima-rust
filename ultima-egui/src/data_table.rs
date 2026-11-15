@@ -65,8 +65,9 @@ pub struct DataTable<'a> {
     visible: Option<&'a mut Vec<bool>>,
     batch: Vec<BatchAction>,
     row_menu: Option<RowMenu<'a>>,
-    page: Option<(&'a mut usize, usize, String)>,
-    empty: (String, String),
+    /// (페이지, 페이지 수, (시작, 끝, 전체))
+    page: Option<(&'a mut usize, usize, (usize, usize, usize))>,
+    empty: Option<(String, String)>,
 }
 
 impl<'a> DataTable<'a> {
@@ -82,7 +83,7 @@ impl<'a> DataTable<'a> {
             batch: vec![],
             row_menu: None,
             page: None,
-            empty: ("결과 없음".into(), "검색어나 필터를 바꿔 보세요.".into()),
+            empty: None,
         }
     }
     /// 선택 열 (맨 앞, 폭 40) — 선택된 행 번호들
@@ -102,27 +103,29 @@ impl<'a> DataTable<'a> {
         let p = (*page).max(1);
         let start = if total_rows == 0 { 0 } else { (p - 1) * page_size + 1 };
         let end = (p * page_size).min(total_rows);
-        let range = if total_rows == 0 { "0 / 0".to_owned() } else { format!("{start}–{end} / {total_rows}") };
-        self.page = Some((page, page_count, range));
+        self.page = Some((page, page_count, (start, end, total_rows)));
         self
     }
-    /// 결과 없을 때 제목 · 설명
-    pub fn empty(mut self, title: impl Into<String>, description: impl Into<String>) -> Self { self.empty = (title.into(), description.into()); self }
+    /// 결과 없을 때 제목 · 설명 (기본: [`Strings::empty_title`](crate::Strings::empty_title) · [`Strings::empty_description`](crate::Strings::empty_description))
+    pub fn empty(mut self, title: impl Into<String>, description: impl Into<String>) -> Self { self.empty = Some((title.into(), description.into())); self }
 
     pub fn show(mut self, ui: &mut Ui, mut cell: impl FnMut(&mut Ui, usize, usize)) -> DataTableResponse {
         let c = colors(ui.ctx());
+        let strs = crate::strings(ui.ctx());
+        let empty = self.empty.clone().unwrap_or_else(|| (strs.empty_title.clone(), strs.empty_description.clone()));
         let w = ui.available_width();
         let mut out = DataTableResponse { response: ui.allocate_response(vec2(0.0, 0.0), Sense::hover()), batch_action: None, clicked_row: None, sort_changed: false, search_changed: false, page_changed: false };
         let selected_n = self.selection.as_ref().map_or(0, |s| s.len());
 
         // ── 툴바 · 일괄 작업 바
         if selected_n > 0 && !self.batch.is_empty() {
-            let (bar, _) = ui.allocate_exact_size(vec2(w, 40.0), Sense::hover());
+            // 툴바와 같은 높이 (control md 32) — 선택해도 표가 움직이지 않게
+            let (bar, _) = ui.allocate_exact_size(vec2(w, fd::SIZE_CONTROL_MD), Sense::hover());
             ui.painter().rect(bar, radius(fd::RADIUS_MD), col(c.bg_surface_2), Stroke::new(1.0, col(c.border_default)), StrokeKind::Inside);
             let inner = Rect::from_min_max(pos2(bar.left() + 12.0, bar.top()), pos2(bar.right() - 8.0, bar.bottom()));
             let mut child = ui.new_child(UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
             child.spacing_mut().item_spacing = vec2(8.0, 0.0);
-            child.label(egui::RichText::new(format!("{selected_n}개 선택됨")).font(font(ty::B4)).color(col(c.text_primary)));
+            child.label(egui::RichText::new((strs.selected_count)(selected_n)).font(font(ty::B4)).color(col(c.text_primary)));
             for (i, a) in self.batch.iter().enumerate() {
                 let mut b = Button::new(&a.label).size(Size::Sm);
                 b = if a.danger { b.danger() } else { b.secondary() };
@@ -130,7 +133,7 @@ impl<'a> DataTable<'a> {
                 if child.add(b).clicked() { out.batch_action = Some(i); }
             }
             child.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add(Button::new("선택 해제").ghost().size(Size::Sm)).clicked() {
+                if ui.add(Button::new(&strs.clear_selection).ghost().size(Size::Sm)).clicked() {
                     if let Some(s) = self.selection.as_deref_mut() { s.clear(); }
                 }
             });
@@ -145,7 +148,7 @@ impl<'a> DataTable<'a> {
             if let Some(vis) = self.visible.as_deref_mut() {
                 vis.resize(self.columns.len(), true);
                 let mut child = ui.new_child(UiBuilder::new().max_rect(bar).layout(Layout::right_to_left(Align::Center)));
-                let b = child.add(Button::new("열").secondary().size(Size::Sm).leading_icon(crate::icons::COLUMNS_3));
+                let b = child.add(Button::new(&strs.columns).secondary().size(Size::Sm).leading_icon(crate::icons::COLUMNS_3));
                 let cols = &self.columns;
                 dropdown_menu(&b, 200.0, |ui| {
                     for (i, column) in cols.iter().enumerate() {
@@ -229,7 +232,7 @@ impl<'a> DataTable<'a> {
             let partial = !all_on && !sel.is_empty();
             let mut v = all_on;
             let cr = Rect::from_center_size(hr.center(), vec2(16.0, 16.0));
-            crate::util::place(ui, cr, |ui| ui.add(Checkbox::without_label(&mut v, "전체 선택").indeterminate(partial).enabled(n > 0)));
+            crate::util::place(ui, cr, |ui| ui.add(Checkbox::without_label(&mut v, strs.select_all.clone()).indeterminate(partial).enabled(n > 0)));
             if v != all_on {
                 sel.clear();
                 if v { sel.extend(0..n); }
@@ -245,8 +248,8 @@ impl<'a> DataTable<'a> {
             let tile = Rect::from_center_size(pos2(cx, er.top() + 32.0 + 20.0), vec2(40.0, 40.0));
             p.rect(tile, radius(fd::RADIUS_MD), col(c.bg_surface_2), Stroke::new(1.0, col(c.border_subtle)), StrokeKind::Inside);
             p.text(tile.center(), Align2::CENTER_CENTER, crate::icons::SEARCH_X, icon_font(20.0), col(c.icon_secondary));
-            p.text(pos2(cx, tile.bottom() + 8.0 + 10.0), Align2::CENTER_CENTER, &self.empty.0, font(ty::B4), col(c.text_primary));
-            p.text(pos2(cx, tile.bottom() + 8.0 + 20.0 + 4.0 + 8.0), Align2::CENTER_CENTER, &self.empty.1, font(ty::C1), col(c.text_tertiary));
+            p.text(pos2(cx, tile.bottom() + 8.0 + 10.0), Align2::CENTER_CENTER, &empty.0, font(ty::B4), col(c.text_primary));
+            p.text(pos2(cx, tile.bottom() + 8.0 + 20.0 + 4.0 + 8.0), Align2::CENTER_CENTER, &empty.1, font(ty::C1), col(c.text_tertiary));
         }
         for r_i in 0..self.rows {
             let row = Rect::from_min_size(pos2(outer.left(), body_top + r_i as f32 * rh), vec2(w, rh));
@@ -264,7 +267,7 @@ impl<'a> DataTable<'a> {
             if let Some(sel) = self.selection.as_deref_mut() {
                 let mut on = is_sel;
                 let cr = Rect::from_center_size(pos2(row.left() + 20.0, row.center().y), vec2(16.0, 16.0));
-                crate::util::place(ui, cr, |ui| ui.add(Checkbox::without_label(&mut on, format!("{}번째 행 선택", r_i + 1))));
+                crate::util::place(ui, cr, |ui| ui.add(Checkbox::without_label(&mut on, (strs.select_row)(&(strs.row_n)(r_i + 1)))));
                 if on != is_sel {
                     if on { sel.push(r_i); sel.sort_unstable(); } else { sel.retain(|x| *x != r_i); }
                 }
@@ -286,13 +289,14 @@ impl<'a> DataTable<'a> {
             }
             if let Some(menu) = self.row_menu.as_mut() {
                 let br = Rect::from_center_size(pos2(row.right() - 24.0, row.center().y), vec2(28.0, 28.0));
-                let b = crate::util::place(ui, br, |ui| ui.add(IconButton::new(crate::icons::ELLIPSIS, "행 메뉴").size(Size::Sm)));
+                let b = crate::util::place(ui, br, |ui| ui.add(IconButton::new(crate::icons::ELLIPSIS, (strs.row_menu)(&(strs.row_n)(r_i + 1))).size(Size::Sm)));
                 dropdown_menu(&b, 180.0, |ui| menu(ui, r_i));
             }
         }
 
         // 푸터 48
-        if let Some((page, count, range)) = self.page.as_mut() {
+        if let Some((page, count, (start, end, total))) = self.page.as_mut() {
+            let range = if *total == 0 { (strs.range_of)(0, 0, 0) } else { (strs.range_of)(*start, *end, *total) };
             let fr = Rect::from_min_size(pos2(outer.left(), outer.bottom() - foot_h), vec2(w, foot_h));
             hline(&p, fr.left(), fr.right(), fr.top(), col(c.border_subtle));
             p.text(pos2(fr.left() + 16.0, fr.center().y), Align2::LEFT_CENTER, range.as_str(), font(ty::C1), col(c.text_tertiary));

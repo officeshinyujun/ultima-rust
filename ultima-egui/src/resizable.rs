@@ -105,8 +105,9 @@ impl<'a> Resizable<'a> {
                 }
                 false
             };
+            let name = crate::strings(ui.ctx()).resize.clone();
             r.widget_info(|| {
-                let mut wi = WidgetInfo::labeled(Role::Splitter, true, "패널 크기 조절");
+                let mut wi = WidgetInfo::labeled(Role::Splitter, true, &name);
                 wi.value = Some(a as f64);
                 wi
             });

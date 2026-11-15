@@ -43,20 +43,28 @@ struct St {
 pub struct CommandMenu<'a> {
     id: Id,
     items: &'a [CommandItem],
-    placeholder: String,
-    empty_text: String,
+    placeholder: Option<String>,
+    empty_text: Option<String>,
+    footer: bool,
 }
 
 impl<'a> CommandMenu<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, items: &'a [CommandItem]) -> Self {
-        Self { id: Id::unique(id_salt), items, placeholder: "명령이나 파일 이름을 입력하세요…".into(), empty_text: "맞는 항목이 없어요".into() }
+        Self { id: Id::unique(id_salt), items, placeholder: None, empty_text: None, footer: true }
     }
-    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = p.into(); self }
-    pub fn empty_text(mut self, p: impl Into<String>) -> Self { self.empty_text = p.into(); self }
+    /// 기본: [`Strings::command_placeholder`](crate::Strings::command_placeholder)
+    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = Some(p.into()); self }
+    /// 기본: [`Strings::command_empty`](crate::Strings::command_empty)
+    pub fn empty_text(mut self, p: impl Into<String>) -> Self { self.empty_text = Some(p.into()); self }
+    /// 아래 키 안내 줄 (↑↓ 이동 · ↵ 실행 · esc 닫기). 기본 켬, 문구는 locale
+    pub fn footer(mut self, on: bool) -> Self { self.footer = on; self }
 
     pub fn show(self, ctx: &Context, open: &mut bool) -> Option<String> {
         if !*open { return None; }
         let c = colors(ctx);
+        let strs = crate::strings(ctx);
+        let placeholder = self.placeholder.clone().unwrap_or_else(|| strs.command_placeholder.clone());
+        let empty_text = self.empty_text.clone().unwrap_or_else(|| strs.command_empty.clone());
         let mut st: St = ctx.data(|d| d.get_temp(self.id)).unwrap_or_default();
         let q = st.query.trim().to_lowercase();
         let list: Vec<&CommandItem> = self.items.iter().filter(|it| q.is_empty() || it.label.to_lowercase().contains(&q) || it.keywords.iter().any(|k| k.to_lowercase().contains(&q))).collect();
@@ -94,7 +102,7 @@ impl<'a> CommandMenu<'a> {
                     let tr = Rect::from_min_max(pos2(sr.left() + 16.0 + 16.0 + 10.0, sr.top()), pos2(sr.right() - 16.0, sr.bottom()));
                     let te = crate::util::place(ui, tr, |ui| ui.add(TextEdit::singleline(&mut st.query).id(self.id.with("q")).frame(Frame::NONE).margin(Margin::ZERO)
                         .font(font(ty::B2)).text_color(col(c.text_primary)).align(Align2::LEFT_CENTER)
-                        .hint_text(egui::RichText::new(&self.placeholder).color(col(c.text_tertiary)))));
+                        .hint_text(egui::RichText::new(&placeholder).color(col(c.text_tertiary)))));
                     if !te.has_focus() { te.request_focus(); }
                     if te.changed() { st.active = 0; }
                     // 목록
@@ -103,7 +111,7 @@ impl<'a> CommandMenu<'a> {
                             ui.set_width(w - 16.0);
                             if list.is_empty() {
                                 Frame::new().inner_margin(Margin::symmetric(8, 24)).show(ui, |ui| {
-                                    ui.vertical_centered(|ui| ui.label(egui::RichText::new(&self.empty_text).font(font(ty::B3)).color(col(c.text_tertiary))));
+                                    ui.vertical_centered(|ui| ui.label(egui::RichText::new(&empty_text).font(font(ty::B3)).color(col(c.text_tertiary))));
                                 });
                             }
                             let mut last_group: Option<&str> = None;
@@ -136,13 +144,15 @@ impl<'a> CommandMenu<'a> {
                         });
                     });
                     // 힌트 36
-                    let (fr, _) = ui.allocate_exact_size(vec2(w, 36.0), Sense::hover());
-                    ui.painter().hline(fr.x_range(), fr.top() + 0.5, Stroke::new(1.0, col(c.border_subtle)));
-                    let mut x = fr.left() + 16.0;
-                    for (k, t) in [("↑↓", "이동"), ("↵", "실행"), ("esc", "닫기")] {
-                        let kr = paint_kbd_left(ui.painter(), pos2(x, fr.center().y), k, &c);
-                        let g = ui.painter().text(pos2(kr.right() + 4.0, fr.center().y), Align2::LEFT_CENTER, t, font(ty::C1), col(c.text_tertiary));
-                        x = g.right() + 16.0;
+                    if self.footer {
+                        let (fr, _) = ui.allocate_exact_size(vec2(w, 36.0), Sense::hover());
+                        ui.painter().hline(fr.x_range(), fr.top() + 0.5, Stroke::new(1.0, col(c.border_subtle)));
+                        let mut x = fr.left() + 16.0;
+                        for (k, t) in [("↑↓", &strs.command_hint_move), ("↵", &strs.command_hint_run), ("esc", &strs.command_hint_close)] {
+                            let kr = paint_kbd_left(ui.painter(), pos2(x, fr.center().y), k, &c);
+                            let g = ui.painter().text(pos2(kr.right() + 4.0, fr.center().y), Align2::LEFT_CENTER, t, font(ty::C1), col(c.text_tertiary));
+                            x = g.right() + 16.0;
+                        }
                     }
                 });
         });

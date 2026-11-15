@@ -24,19 +24,19 @@ pub struct NumberStepper<'a> {
     step: f64,
     width: f32,
     enabled: bool,
-    label: String,
+    label: Option<String>,
 }
 
 impl<'a> NumberStepper<'a> {
     pub fn new(value: &'a mut f64) -> Self {
-        Self { value, min: f64::MIN, max: f64::MAX, step: 1.0, width: 120.0, enabled: true, label: "수량".into() }
+        Self { value, min: f64::MIN, max: f64::MAX, step: 1.0, width: 120.0, enabled: true, label: None }
     }
     pub fn range(mut self, r: std::ops::RangeInclusive<f64>) -> Self { self.min = *r.start(); self.max = *r.end(); self }
     pub fn step(mut self, s: f64) -> Self { self.step = s; self }
     pub fn width(mut self, w: f32) -> Self { self.width = w; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
-    /// 접근성 이름
-    pub fn label(mut self, l: impl Into<String>) -> Self { self.label = l.into(); self }
+    /// 접근성 이름 (기본: [`Strings::quantity`](crate::Strings::quantity))
+    pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
 }
 
 fn fmt_num(v: f64) -> String {
@@ -46,6 +46,8 @@ fn fmt_num(v: f64) -> String {
 impl Widget for NumberStepper<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let c = colors(ui.ctx());
+        let s = crate::strings(ui.ctx());
+        let label = self.label.clone().unwrap_or_else(|| s.quantity.clone());
         let h = fd::SIZE_CONTROL_MD;
         let enabled = self.enabled && ui.is_enabled();
         let (rect, mut resp) = ui.allocate_exact_size(vec2(self.width, h), Sense::hover());
@@ -74,7 +76,7 @@ impl Widget for NumberStepper<'_> {
         let bs = fd::SIZE_CONTROL_XS;
         let button = |ui: &mut Ui, r: Rect, icon: char, salt: &str, on: bool| -> bool {
             let br = ui.interact(r, resp.id.with(salt), if on { Sense::click() } else { Sense::hover() });
-            br.widget_info(|| WidgetInfo::labeled(Role::Button, on, if salt == "dec" { "줄이기" } else { "늘리기" }));
+            br.widget_info(|| WidgetInfo::labeled(Role::Button, on, if salt == "dec" { &s.decrement } else { &s.increment }));
             let hovered = on && br.hovered();
             if hovered { ui.painter().rect_filled(r, radius(fd::RADIUS_SM), hover_fill(ui)); }
             let fg = if hovered { col(c.icon_primary) } else { col(c.icon_secondary) };
@@ -99,7 +101,7 @@ impl Widget for NumberStepper<'_> {
             .desired_width(mid.width())
             .interactive(enabled)
             .show(&mut child);
-        out.response.widget_info(|| { let mut w = WidgetInfo::labeled(Role::SpinButton, enabled, &self.label); w.value = Some(v); w });
+        out.response.widget_info(|| { let mut w = WidgetInfo::labeled(Role::SpinButton, enabled, &label); w.value = Some(v); w });
         if out.response.has_focus() { ui.data_mut(|d| d.insert_temp(buf_id, text.clone())); }
         if out.response.lost_focus() {
             if let Ok(n) = text.trim().replace(',', "").parse::<f64>() { let n = clamp(n); if (n - v).abs() > f64::EPSILON { v = n; changed = true; } }
@@ -115,19 +117,20 @@ impl Widget for NumberStepper<'_> {
 pub struct TagInput<'a> {
     id: Id,
     tags: &'a mut Vec<String>,
-    placeholder: String,
+    placeholder: Option<String>,
     enabled: bool,
-    label: String,
+    label: Option<String>,
 }
 
 impl<'a> TagInput<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, tags: &'a mut Vec<String>) -> Self {
-        Self { id: Id::unique(("ult-taginput", id_salt)), tags, placeholder: "입력 후 Enter".into(), enabled: true, label: "태그 입력".into() }
+        Self { id: Id::unique(("ult-taginput", id_salt)), tags, placeholder: None, enabled: true, label: None }
     }
-    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = p.into(); self }
+    /// 기본: [`Strings::type_and_enter`](crate::Strings::type_and_enter)
+    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = Some(p.into()); self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
-    /// 접근성 이름 (기본 "태그 입력")
-    pub fn label(mut self, l: impl Into<String>) -> Self { self.label = l.into(); self }
+    /// 접근성 이름 (기본: [`Strings::tag_input`](crate::Strings::tag_input))
+    pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
     /// 입력칸 Id (ErrorSummary · 라벨 연결용)
     pub fn edit_id(&self) -> Id { self.id.with("edit") }
 }
@@ -135,6 +138,9 @@ impl<'a> TagInput<'a> {
 impl Widget for TagInput<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let enabled = self.enabled && ui.is_enabled();
+        let s = crate::strings(ui.ctx());
+        let placeholder = self.placeholder.clone().unwrap_or_else(|| s.type_and_enter.clone());
+        let label = self.label.clone().unwrap_or_else(|| s.tag_input.clone());
         let edit_id = self.id.with("edit");
         let text_id = self.id.with("text");
         let mut text: String = ui.data(|d| d.get_temp(text_id)).unwrap_or_default();
@@ -172,7 +178,7 @@ impl Widget for TagInput<'_> {
             let hov = xresp.as_ref().is_some_and(|x| x.hovered());
             paint_tag(ui, r, t, enabled, hov);
             if let Some(x) = xresp {
-                x.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("{t} 지우기")));
+                x.widget_info(|| WidgetInfo::labeled(Role::Button, true, (s.remove_item)(t)));
                 if x.clicked() { remove = Some(i); }
                 x.on_hover_cursor(egui::CursorIcon::PointingHand);
             }
@@ -188,11 +194,11 @@ impl Widget for TagInput<'_> {
             .margin(Margin::ZERO)
             .font(font(ty::B3))
             .text_color(col(c.text_primary))
-            .hint_text(if self.tags.is_empty() { self.placeholder.clone() } else { String::new() })
+            .hint_text(if self.tags.is_empty() { placeholder.clone() } else { String::new() })
             .desired_width(ir.width())
             .interactive(enabled)
             .show(&mut child);
-        out.response.widget_info(|| { let mut w = WidgetInfo::labeled(Role::TextInput, enabled, &self.label); w.current_text_value = Some(text.clone()); w });
+        out.response.widget_info(|| { let mut w = WidgetInfo::labeled(Role::TextInput, enabled, &label); w.current_text_value = Some(text.clone()); w });
         // 쉼표로 나누기
         if text.contains(',') {
             let parts: Vec<String> = text.split(',').map(str::to_string).collect();
@@ -209,7 +215,7 @@ impl Widget for TagInput<'_> {
         }
         if resp.clicked() { ui.memory_mut(|m| m.request_focus(edit_id)); }
         ui.data_mut(|d| d.insert_temp(text_id, text));
-        resp.widget_info(|| WidgetInfo::labeled(Role::Group, enabled, "태그"));
+        resp.widget_info(|| WidgetInfo::labeled(Role::Group, enabled, &s.tags));
         if changed { resp.mark_changed(); }
         resp
     }

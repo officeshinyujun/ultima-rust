@@ -55,7 +55,8 @@ impl Widget for Spinner {
         let c = colors(ui.ctx());
         let s = match self.size { SpinnerSize::Sm => 16.0, SpinnerSize::Md => 20.0, SpinnerSize::Lg => 24.0 };
         let (rect, resp) = ui.allocate_exact_size(vec2(s, s), Sense::hover());
-        resp.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, "불러오는 중"));
+        let name = crate::strings(&resp.ctx).loading.clone();
+        resp.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, &name));
         let k = s / 24.0;
         let t = ui.input(|i| i.time);
         paint_spinner(ui.painter(), rect.center(), 10.0 * k, 2.5 * k, col(c.border_default), col(c.icon_primary), t);
@@ -102,7 +103,8 @@ impl Widget for Skeleton {
         };
         let size = vec2(self.width.unwrap_or(dw), self.height.unwrap_or(dh));
         let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
-        resp.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, "불러오는 중"));
+        let name = crate::strings(&resp.ctx).loading.clone();
+        resp.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, &name));
         let r = if self.shape == SkeletonShape::Circle { CornerRadius::same((size.x / 2.0) as u8) } else { r };
         let base = col(c.bg_surface_3);
         let p = ui.painter();

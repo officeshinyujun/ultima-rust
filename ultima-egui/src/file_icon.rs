@@ -181,7 +181,7 @@ impl FileChip {
                     ui.add_space(4.0);
                 });
                 if self.removable {
-                    removed = ui.add(IconButton::new(crate::icons::X, format!("{} 지우기", self.name)).size(Size::Sm)).clicked();
+                    removed = ui.add(IconButton::new(crate::icons::X, (crate::strings(ui.ctx()).remove_item)(&self.name)).size(Size::Sm)).clicked();
                 }
                 main.response
             })

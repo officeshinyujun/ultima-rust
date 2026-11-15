@@ -26,7 +26,7 @@ cargo run   -p ultima-egui --example gallery    # desktop gallery (dark/light to
 
 Snapshot tests (`tests/snap_*.rs`, `tests/snapshot.rs`) render offscreen with wgpu and write PNGs to
 `target/ultima-snapshots/*.png` — **open them and compare with the web docs** after visual changes.
-Gallery code lives in `examples/gallery_ui/{mod,a,b,c,d}.rs` and is shared by the example and the tests.
+Gallery code lives in `examples/gallery_ui/{mod,a,b,c,d,e}.rs` and is shared by the example and the tests.
 
 ## Rules (follow these)
 
@@ -48,7 +48,12 @@ Gallery code lives in `examples/gallery_ui/{mod,a,b,c,d}.rs` and is shared by th
 8. **Metrics must match the web CSS** (sizes, paddings, radii, which token per state). When unsure, read
    `ultima/src/styles/{primitives,components}.css` and the React component for behavior.
 9. **Add every new widget** to `prelude`, to a gallery part, and to a snapshot/interaction test.
-10. **Commits:** Conventional-commit style. **Do not add AI co-author / "Generated with" trailers.**
+10. **No hard-coded UI copy in widgets.** Built-in visible text and screen-reader names come from `crate::strings(ctx)`
+    (`src/locale.rs`, `Strings::korean()` default / `Strings::english()`); keep a builder override (`.label()`, `.close_label()`,
+    `.placeholder()` …) that wins. Key names mirror the web `UltimaStrings` (camelCase ↔ snake_case) — add new keys to both.
+    **Never call `strings(ctx)` / `colors` inside a `widget_info(|| …)` or `accesskit_node_builder` closure** (the context is locked → deadlock);
+    read it before.
+11. **Commits:** Conventional-commit style. **Do not add AI co-author / "Generated with" trailers.**
 
 ## Using it (apps)
 
@@ -77,6 +82,14 @@ Tabs::new("tabs", &mut tab).tab("전체").tab(Tab::new("공유됨").count(3)).sh
 let r = ui.add(Button::new("정렬").secondary().trailing_icon(icons::CHEVRON_DOWN));
 dropdown_menu(&r, 220.0, |ui| { ui.add(MenuItem::new("이름순")); menu_separator(ui); ui.add(MenuItem::new("삭제").danger()); });
 
+ultima_egui::set_strings(ctx, Strings::english());   // English widget copy (default Korean)
+ui.add(DragValue::new(&mut x).prefix("X").step(0.25));            // drag to change, click to type, ↑↓
+let search = egui::Id::unique("app.search");
+ui.add(SearchInput::new(&mut q).id(search));                      // focus from outside: ui.memory_mut(|m| m.request_focus(search))
+Window::new("diag", "진단").open(&mut show_diag).resizable(true).footer(|ui| { ui.add(Button::new("닫기")); }).show(ctx, |ui| { /* … */ });
+dropdown_menu(&r, 220.0, |ui| { sub_menu(ui, "가져오기", Some(icons::IMPORT), |ui| { ui.add(MenuItem::new("OBJ")); }); });
+ui.add(ColorPicker::new(&mut accent).swatches(&[Color32::RED]));   // or .alpha(true) / .swatch_only().label("채우기")
+
 Dialog::new("confirm", "폴더를 삭제할까요?").description("되돌릴 수 없어요.").show(ctx, &mut open, |ui| {
     dialog_footer(ui, |ui| { ui.add(Button::new("삭제").danger()); ui.add(Button::new("취소").secondary()); });
 });
@@ -87,9 +100,10 @@ ultima_egui::show_toasts(ctx);                    // once per frame, last
 Widget catalog (`ultima_egui::prelude::*`):
 - Actions: `Button IconButton` (`Variant` · `Size` · `IconVariant`), `Toggle ToggleGroup` (single · multiple), `button_group(GroupButton)` · `split_button`
 - Text: `Text` (`Tone`)
-- Inputs: `Field TextInput TextArea Select Combobox MultiSelect(PickerOption) TagInput NumberStepper Checkbox Radio radio_group Switch Slider RangeSlider Calendar DatePicker(CalendarValue, Date) Dropzone InputGroup PasswordInput OtpInput InlineEdit`
-- Display: `Badge Tag(TagColor) Chip Avatar avatar_group Kbd Spinner Skeleton skeleton_lines Progress FileIcon FileChip UploadItem Card card_text FolderCard List ListItem Table(Column) DataTable(BatchAction) TreeView(TreeNode) BarChart LineChart chart_legend(Series) EmptyState Alert Banner Separator CodeBlock code Timeline(TimelineItem, TimelineTone)`
+- Inputs: `Field TextInput TextArea SearchInput DragValue ColorPicker Select Combobox MultiSelect(PickerOption) TagInput NumberStepper Checkbox Radio radio_group Switch Slider RangeSlider Calendar DatePicker(CalendarValue, Date) Dropzone InputGroup PasswordInput OtpInput InlineEdit`
+- Display: `Badge Tag(TagColor) Chip Avatar avatar_group Kbd Spinner Skeleton skeleton_lines Progress FileIcon FileChip UploadItem Card card_text FolderCard List ListItem Table(Column) DataTable(BatchAction) TreeView(TreeNode) BarChart LineChart chart_legend(Series) EmptyState Alert Banner Separator CodeBlock(`.language("rust"|"tsx"|…)` = light built-in highlighter) code Timeline(TimelineItem, TimelineTone)`
 - Navigation & layout: `Tabs Tab SegmentedControl Breadcrumb Pagination pagination_range Stepper Step AppShell Rail RailItem Sidebar Accordion Collapsible Resizable` (thin floating scrollbars are part of the theme)
-- Overlays: `dropdown_menu context_menu MenuItem menu_separator popover hover_card tooltip/TooltipExt Dialog Drawer toast/Toast show_toasts CommandMenu CommandItem command_hotkey`
+- Overlays: `dropdown_menu context_menu MenuItem menu_separator sub_menu sub_menu_width Window popover hover_card tooltip/TooltipExt Dialog Drawer toast/Toast show_toasts CommandMenu CommandItem command_hotkey`
 - Forms: `Form FormSection ErrorSummary SettingRow validate Rule`
+- Locale: `Strings set_strings strings` (`Strings::korean()` default · `Strings::english()`)
 - Theme/helpers: `install set_theme theme colors col font icon_font radius shadow paint_shadow hover_fill paint_focus_ring fade place key_job tokens icons`

@@ -6,6 +6,7 @@ fn agents_md_example_compiles() {
     ultima_egui::install(&ctx);
     ultima_egui::set_theme(&ctx, Theme::Dark);
     let (mut name, mut email, mut folder, mut size, mut tab, mut open) = (String::new(), String::new(), 0usize, 50.0f32, 0usize, false);
+    let (mut x, mut q, mut show_diag, mut accent) = (0.0f64, String::new(), true, egui::Color32::RED);
     let mut out = ctx.run_ui(Default::default(), |ui| {
         let ctx = ui.ctx().clone();
         if ui.add(Button::new("업로드").secondary().leading_icon(icons::UPLOAD)).clicked() {}
@@ -16,6 +17,13 @@ fn agents_md_example_compiles() {
         Tabs::new("tabs", &mut tab).tab("전체").tab(Tab::new("공유됨").count(3)).show(ui);
         let r = ui.add(Button::new("정렬").secondary().trailing_icon(icons::CHEVRON_DOWN));
         dropdown_menu(&r, 220.0, |ui| { ui.add(MenuItem::new("이름순")); menu_separator(ui); ui.add(MenuItem::new("삭제").danger()); });
+        ultima_egui::set_strings(&ctx, Strings::english());
+        ui.add(DragValue::new(&mut x).prefix("X").step(0.25));
+        let search = egui::Id::unique("app.search");
+        ui.add(SearchInput::new(&mut q).id(search));
+        Window::new("diag", "진단").open(&mut show_diag).resizable(true).footer(|ui| { ui.add(Button::new("닫기")); }).show(&ctx, |ui| { ui.label("…"); });
+        dropdown_menu(&r, 220.0, |ui| { sub_menu(ui, "가져오기", Some(icons::IMPORT), |ui| { ui.add(MenuItem::new("OBJ")); }); });
+        ui.add(ColorPicker::new(&mut accent).swatches(&[egui::Color32::RED]));
         Dialog::new("confirm", "폴더를 삭제할까요?").description("되돌릴 수 없어요.").show(&ctx, &mut open, |ui| {
             dialog_footer(ui, |ui| { ui.add(Button::new("삭제").danger()); ui.add(Button::new("취소").secondary()); });
         });

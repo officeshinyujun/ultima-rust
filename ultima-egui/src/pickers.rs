@@ -114,7 +114,7 @@ pub struct Combobox<'a> {
     id: Id,
     options: &'a [PickerOption],
     value: &'a mut Option<String>,
-    placeholder: String,
+    placeholder: Option<String>,
     width: f32,
     invalid: bool,
     enabled: bool,
@@ -122,9 +122,9 @@ pub struct Combobox<'a> {
 
 impl<'a> Combobox<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, options: &'a [PickerOption], value: &'a mut Option<String>) -> Self {
-        Self { id: Id::unique(id_salt), options, value, placeholder: "검색…".into(), width: 240.0, invalid: false, enabled: true }
+        Self { id: Id::unique(id_salt), options, value, placeholder: None, width: 240.0, invalid: false, enabled: true }
     }
-    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = p.into(); self }
+    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = Some(p.into()); self }
     pub fn width(mut self, w: f32) -> Self { self.width = w; self }
     pub fn invalid(mut self, on: bool) -> Self { self.invalid = on; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
@@ -132,6 +132,8 @@ impl<'a> Combobox<'a> {
 
 impl Widget for Combobox<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
+        let strs = crate::strings(ui.ctx());
+        let placeholder = self.placeholder.clone().unwrap_or_else(|| strs.search_to_select.clone());
         let ctx = ui.ctx().clone();
         let c = colors(&ctx);
         let enabled = self.enabled && ui.is_enabled();
@@ -168,7 +170,7 @@ impl Widget for Combobox<'_> {
                 .margin(Margin::ZERO)
                 .font(font(ty::B3))
                 .text_color(col(c.text_primary))
-                .hint_text(egui::RichText::new(&self.placeholder).color(col(c.text_tertiary)))
+                .hint_text(egui::RichText::new(&placeholder).color(col(c.text_tertiary)))
                 .align(Align2::LEFT_CENTER)
                 .interactive(enabled)));
         if out.changed() { st.editing = true; st.open = true; st.active = 0; st.query = q.clone(); }
@@ -193,7 +195,7 @@ impl Widget for Combobox<'_> {
                     egui::ScrollArea::vertical().max_height(272.0).show(ui, |ui| {
                         if filtered.is_empty() {
                             Frame::new().inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
-                                ui.label(egui::RichText::new("결과 없음").font(font(ty::C1)).color(col(c.text_tertiary)));
+                                ui.label(egui::RichText::new(&strs.no_results).font(font(ty::C1)).color(col(c.text_tertiary)));
                             });
                         }
                         for (i, o) in filtered.iter().enumerate() {
@@ -230,16 +232,16 @@ pub struct MultiSelect<'a> {
     id: Id,
     options: &'a [PickerOption],
     values: &'a mut Vec<String>,
-    placeholder: String,
+    placeholder: Option<String>,
     width: f32,
     enabled: bool,
 }
 
 impl<'a> MultiSelect<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, options: &'a [PickerOption], values: &'a mut Vec<String>) -> Self {
-        Self { id: Id::unique(id_salt), options, values, placeholder: "선택".into(), width: 280.0, enabled: true }
+        Self { id: Id::unique(id_salt), options, values, placeholder: None, width: 280.0, enabled: true }
     }
-    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = p.into(); self }
+    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = Some(p.into()); self }
     pub fn width(mut self, w: f32) -> Self { self.width = w; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
 }
@@ -251,6 +253,8 @@ fn tag_size(ui: &Ui, label: &str) -> egui::Vec2 {
 
 impl Widget for MultiSelect<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
+        let strs = crate::strings(ui.ctx());
+        let placeholder = self.placeholder.clone().unwrap_or_else(|| strs.select.clone());
         let ctx = ui.ctx().clone();
         let c = colors(&ctx);
         let enabled = self.enabled && ui.is_enabled();
@@ -274,7 +278,7 @@ impl Widget for MultiSelect<'_> {
         let p = ui.painter().clone();
         let mut remove: Option<String> = None;
         if chosen.is_empty() {
-            p.text(pos2(rect.left() + 10.0, rect.center().y), Align2::LEFT_CENTER, &self.placeholder, font(ty::B3), col(c.text_tertiary));
+            p.text(pos2(rect.left() + 10.0, rect.center().y), Align2::LEFT_CENTER, &placeholder, font(ty::B3), col(c.text_tertiary));
         }
         for (o, (tx, ty_, s)) in chosen.iter().zip(xs) {
             let tr = Rect::from_min_size(pos2(rect.left() + 4.0 + tx, rect.top() + 4.0 + ty_), s);
@@ -335,7 +339,7 @@ impl Widget for MultiSelect<'_> {
             }
         }
         ctx.data_mut(|d| d.insert_temp(self.id, st));
-        field.widget_info(|| WidgetInfo::labeled(Role::ComboBox, enabled, format!("{}개 선택됨", self.values.len())));
+        field.widget_info(|| WidgetInfo::labeled(Role::ComboBox, enabled, (strs.selected_count)(self.values.len())));
         field
     }
 }

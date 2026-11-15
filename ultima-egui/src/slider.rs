@@ -164,7 +164,7 @@ fn draw(ui: &mut Ui, cm: &Common, values: &mut [f32], min_dist: f32) -> Response
         let cx = at(cm, values[i]);
         let trect = Rect::from_center_size(pos2(cx, control.center().y), vec2(THUMB, THUMB));
         let tr = ui.interact(trect, tid, if enabled { Sense::click_and_drag() } else { Sense::hover() });
-        let label = if cm.label.is_empty() { "슬라이더".to_string() } else { cm.label.clone() };
+        let label = if cm.label.is_empty() { crate::strings(ui.ctx()).slider.clone() } else { cm.label.clone() };
         let vt = cm.fmt(values[i]);
         tr.widget_info(|| { let mut w = WidgetInfo::labeled(Role::Slider, enabled, &label); w.value = Some(values[i] as f64); w.current_text_value = Some(vt.clone()); w });
         if tr.dragged() {
