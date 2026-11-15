@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["ultima-tokens", "ultima-egui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/officeshinyujun/ultima-rust"
+
+[workspace.dependencies]
+ultima-tokens = { path = "ultima-tokens" }
+egui = "0.37"

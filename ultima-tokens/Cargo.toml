@@ -1,0 +1,9 @@
+[package]
+name = "ultima-tokens"
+description = "Ultima design tokens (colors, spacing, radius, type, shadows) generated from Figma"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

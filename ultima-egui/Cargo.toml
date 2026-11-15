@@ -1,0 +1,15 @@
+[package]
+name = "ultima-egui"
+description = "Ultima design system for egui — theme, fonts (Wanted Sans), lucide icons and widgets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+egui = { workspace = true }
+ultima-tokens = { workspace = true }
+
+[dev-dependencies]
+eframe = "0.37"
+egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }
