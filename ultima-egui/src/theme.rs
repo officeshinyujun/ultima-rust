@@ -138,6 +138,26 @@ pub fn style(theme: Theme) -> Style {
     sp.icon_spacing = 8.0;
     sp.combo_height = 280.0;
     sp.slider_rail_height = 4.0;
+    // 얇은 스크롤바 (Figma: Scroll Area): thumb 6 (hover 8), radius full, 트랙 투명, 스크롤 · hover 중에만 보임.
+    // 색: 글자색(text/primary)을 투명도로 깔아 border/default(평소 0.25) · border/strong(hover 0.45)과 같은 밝기가 되게
+    //     (egui 기본 위젯 배경색을 바꾸지 않으려고 foreground_color를 쓴다)
+    sp.scroll = egui::style::ScrollStyle {
+        floating: true,
+        bar_width: 8.0,
+        floating_width: 6.0,
+        floating_allocated_width: 0.0,
+        handle_min_length: 24.0,
+        bar_inner_margin: 2.0,
+        bar_outer_margin: 2.0,
+        foreground_color: true,
+        dormant_background_opacity: 0.0,
+        active_background_opacity: 0.0,
+        interact_background_opacity: 0.0,
+        dormant_handle_opacity: 0.0,
+        active_handle_opacity: 0.25,
+        interact_handle_opacity: 0.45,
+        ..egui::style::ScrollStyle::floating()
+    };
 
     let v = &mut s.visuals;
     *v = if theme == Theme::Dark { egui::Visuals::dark() } else { egui::Visuals::light() };

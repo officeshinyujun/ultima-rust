@@ -26,7 +26,7 @@ cargo run   -p ultima-egui --example gallery    # desktop gallery (dark/light to
 
 Snapshot tests (`tests/snap_*.rs`, `tests/snapshot.rs`) render offscreen with wgpu and write PNGs to
 `target/ultima-snapshots/*.png` — **open them and compare with the web docs** after visual changes.
-Gallery code lives in `examples/gallery_ui/{mod,a,b,c}.rs` and is shared by the example and the tests.
+Gallery code lives in `examples/gallery_ui/{mod,a,b,c,d}.rs` and is shared by the example and the tests.
 
 ## Rules (follow these)
 
@@ -42,7 +42,8 @@ Gallery code lives in `examples/gallery_ui/{mod,a,b,c}.rs` and is shared by the 
    use `ultima_egui::place(ui, rect, |ui| ui.add(widget))`. Wrap multi-row content inside `Frame::show` in `ui.vertical(..)`.
 6. **Glyphs:** Wanted Sans has no ⌘ ⇧ ⌥ ↵ arrows, and kittest panics on missing glyphs — render shortcut text with
    `key_job(text, font, color)` (maps them to lucide icons).
-7. **Accessibility:** set `resp.widget_info(.. egui::Role::..)`. Label-less controls still need a name
+7. **Accessibility:** set `resp.widget_info(.. egui::Role::..)`; text inputs without a hint need a name
+   (`crate::input_group::name_node(&resp, "이름")`) — kittest fails the build on unnamed widgets. Label-less controls still need a name
    (`Switch::without_label(&mut v, "새 파일 알림")`). Icon buttons take a label (also used as tooltip).
 8. **Metrics must match the web CSS** (sizes, paddings, radii, which token per state). When unsure, read
    `ultima/src/styles/{primitives,components}.css` and the React component for behavior.
@@ -84,11 +85,11 @@ ultima_egui::show_toasts(ctx);                    // once per frame, last
 ```
 
 Widget catalog (`ultima_egui::prelude::*`):
-- Actions: `Button IconButton` (`Variant` · `Size` · `IconVariant`)
+- Actions: `Button IconButton` (`Variant` · `Size` · `IconVariant`), `Toggle ToggleGroup` (single · multiple), `button_group(GroupButton)` · `split_button`
 - Text: `Text` (`Tone`)
-- Inputs: `Field TextInput TextArea Select Combobox MultiSelect(PickerOption) TagInput NumberStepper Checkbox Radio radio_group Switch Slider RangeSlider Calendar DatePicker(CalendarValue, Date) Dropzone`
-- Display: `Badge Tag(TagColor) Chip Avatar avatar_group Kbd Spinner Skeleton skeleton_lines Progress FileIcon FileChip UploadItem Card card_text FolderCard List ListItem Table(Column) TreeView(TreeNode) BarChart LineChart chart_legend(Series) EmptyState Alert Banner`
-- Navigation: `Tabs Tab SegmentedControl Breadcrumb Pagination pagination_range Stepper Step AppShell Rail RailItem Sidebar Accordion Collapsible`
-- Overlays: `dropdown_menu context_menu MenuItem menu_separator popover tooltip/TooltipExt Dialog Drawer toast/Toast show_toasts CommandMenu CommandItem command_hotkey`
+- Inputs: `Field TextInput TextArea Select Combobox MultiSelect(PickerOption) TagInput NumberStepper Checkbox Radio radio_group Switch Slider RangeSlider Calendar DatePicker(CalendarValue, Date) Dropzone InputGroup PasswordInput OtpInput InlineEdit`
+- Display: `Badge Tag(TagColor) Chip Avatar avatar_group Kbd Spinner Skeleton skeleton_lines Progress FileIcon FileChip UploadItem Card card_text FolderCard List ListItem Table(Column) DataTable(BatchAction) TreeView(TreeNode) BarChart LineChart chart_legend(Series) EmptyState Alert Banner Separator CodeBlock code Timeline(TimelineItem, TimelineTone)`
+- Navigation & layout: `Tabs Tab SegmentedControl Breadcrumb Pagination pagination_range Stepper Step AppShell Rail RailItem Sidebar Accordion Collapsible Resizable` (thin floating scrollbars are part of the theme)
+- Overlays: `dropdown_menu context_menu MenuItem menu_separator popover hover_card tooltip/TooltipExt Dialog Drawer toast/Toast show_toasts CommandMenu CommandItem command_hotkey`
 - Forms: `Form FormSection ErrorSummary SettingRow validate Rule`
 - Theme/helpers: `install set_theme theme colors col font icon_font radius shadow paint_shadow hover_fill paint_focus_ring fade place key_job tokens icons`
