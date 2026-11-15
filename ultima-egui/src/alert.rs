@@ -67,6 +67,7 @@ impl Alert {
         let (bg, fg, def_icon) = self.tone.paint(c);
         let mut closed = false;
         let mut inner = None;
+        let has_actions = actions.is_some();
         let resp = Frame::new().fill(col(c.bg_canvas)).corner_radius(radius(fd::RADIUS_LG)).show(ui, |ui| {
             Frame::new().fill(bg).corner_radius(radius(fd::RADIUS_LG)).inner_margin(Margin::same(12)).show(ui, |ui| {
                 let content = ui.available_rect_before_wrap();
@@ -95,7 +96,10 @@ impl Alert {
                     });
                     if self.closable {
                         let s = fd::SIZE_CONTROL_SM;
-                        let r = Rect::from_min_size(pos2(content.right() + 4.0 - s, content.top() - 4.0), vec2(s, s));
+                        // 제목만 있는 한 줄이면 제목 줄 가운데(= 상자 가운데), 여러 줄이면 위로 붙여 -4
+                        let one_line = self.description.is_none() && !has_actions;
+                        let top = if one_line { content.top() + (ty::B4.line_height - s) / 2.0 } else { content.top() - 4.0 };
+                        let r = Rect::from_min_size(pos2(content.right() + 4.0 - s, top), vec2(s, s));
                         closed = crate::util::place(ui, r, |ui| ui.add(IconButton::new(crate::icons::X, "안내 닫기").size(Size::Sm))).clicked();
                     }
                 });

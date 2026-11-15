@@ -223,7 +223,7 @@ pub fn gallery(ui: &mut egui::Ui) {
                     if !*closed && Alert::new(AlertTone::Info, "새 버전을 쓸 수 있어요").description("새로고침하면 Ultima 2.4가 적용돼요.").closable(true).show(ui).closed {
                         *closed = true;
                     }
-                    Alert::new(AlertTone::Success, "동기화가 끝났어요").description("모든 기기에서 같은 폴더를 볼 수 있어요.").show(ui);
+                    Alert::new(AlertTone::Success, "동기화가 끝났어요").closable(true).show(ui);
                     Alert::new(AlertTone::Warning, "저장 공간이 거의 찼어요")
                         .description("50 GB 중 46 GB를 쓰고 있어요.")
                         .show_actions(ui, Some(|ui: &mut egui::Ui| { ui.add(Button::new("업그레이드").size(Size::Sm)); ui.add(Button::new("정리하기").secondary().size(Size::Sm)); }));
