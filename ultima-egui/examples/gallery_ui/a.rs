@@ -144,8 +144,8 @@ pub fn gallery(ui: &mut egui::Ui) {
             ui.add(Avatar::new("Kevin Lee").size(AvatarSize::Sm));
             ui.add(Avatar::new("mia@mail.com"));
             ui.add(Avatar::new("신유준").size(AvatarSize::Lg).tone(AvatarTone::Brand));
-            ui.add(Avatar::new("AB").size(AvatarSize::Xl).tone(AvatarTone::Success));
-            avatar_group(ui, [Avatar::new("K"), Avatar::new("A").tone(AvatarTone::Info), Avatar::new("M").tone(AvatarTone::Brand), Avatar::new("+3")]);
+            ui.add(Avatar::new("Anna Berg").size(AvatarSize::Xl).tone(AvatarTone::Success));
+            avatar_group(ui, [Avatar::new("Kevin"), Avatar::new("Anna").tone(AvatarTone::Info), Avatar::new("Mia").tone(AvatarTone::Brand), Avatar::new("Leo"), Avatar::new("정민"), Avatar::new("Sora")]);
             ui.add_space(12.0);
             ui.add(SegmentedControl::new(&mut s.seg, [(0, "Folders"), (1, "Tags")]));
             ui.add(SegmentedControl::new(&mut s.seg2, [(0, "그리드"), (1, "목록")]).icons(&[icons::LAYOUT_GRID, icons::LIST]).size(Size::Sm));

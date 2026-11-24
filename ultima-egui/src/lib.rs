@@ -117,7 +117,7 @@ pub mod prelude {
         SortDirection, Step, Stepper, Tab, Table, Tabs, TagInput, TreeNode, TreeView,
     };
     pub use crate::{
-        avatar_group, card_text, radio_group, skeleton_lines, Alert, AlertTone, Avatar, AvatarSize, AvatarTone, Badge, BadgeVariant, Banner,
+        avatar_group, avatar_group_max, card_text, radio_group, skeleton_lines, Alert, AlertTone, Avatar, AvatarSize, AvatarTone, Badge, BadgeVariant, Banner,
         BannerTone, Card, Checkbox, Chip, EmptyState, Field, FileChip, FileIcon, FileIconSize, FileKind, FolderCard, Kbd, Progress, ProgressTone,
         Radio, SegmentedControl, Select, Skeleton, Spinner, SpinnerSize, Switch, Tag, TagColor, Text, TextArea, TextInput, Tone,
     };

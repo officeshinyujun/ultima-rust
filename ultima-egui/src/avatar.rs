@@ -1,8 +1,11 @@
 //! Avatar · Avatar Group (Figma: Avatar)
-use egui::{vec2, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo};
+use egui::{pos2, vec2, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo};
 use ultima_tokens::{foundation as fd, typography as ty, TypeStyle};
 
 use crate::theme::{col, colors, family};
+
+/// Wanted Sans 대문자 높이 (OS/2 sCapHeight 1448 / unitsPerEm 2048)
+const CAP_HEIGHT: f32 = 1448.0 / 2048.0;
 
 /// 크기 — xs 20 · sm 24 · md 32 · lg 40 · xl 48
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -42,33 +45,34 @@ pub enum AvatarTone {
 #[must_use = "ui.add(…)로 그려야 해요"]
 pub struct Avatar {
     initials: String,
+    /// 화면 읽기 이름 (웹 aria-label = name)
+    label: String,
     size: AvatarSize,
     tone: AvatarTone,
     ring: bool,
 }
 
 impl Avatar {
-    /// 이니셜(또는 이름 — 앞 두 글자를 쓴다)
+    /// 이름 또는 이메일 — 이니셜은 [`initials`] 규칙으로 만든다
     pub fn new(name: impl AsRef<str>) -> Self {
-        Self { initials: initials(name.as_ref()), size: AvatarSize::Md, tone: AvatarTone::Neutral, ring: false }
+        let name = name.as_ref();
+        Self { initials: initials(name), label: name.to_owned(), size: AvatarSize::Md, tone: AvatarTone::Neutral, ring: false }
     }
     pub fn size(mut self, s: AvatarSize) -> Self { self.size = s; self }
     pub fn tone(mut self, t: AvatarTone) -> Self { self.tone = t; self }
 }
 
-/// "신유준" → "신", "Kevin Lee" → "KL", "kevin@mail.com" → "K"
+/// 웹 `initialsOf`와 같은 규칙 — "신유준" → "신", "정민" → "정", "Kevin Lee" → "KL", "kevin.lee@mail.com" → "KL", "Kevin" → "K"
 pub fn initials(name: &str) -> String {
-    let name = name.trim();
-    if name.chars().count() <= 2 && !name.contains(' ') {
-        return name.to_uppercase(); // 이미 이니셜 (예: "신", "AB", "+3")
-    }
-    let words: Vec<&str> = name.split(|ch: char| ch.is_whitespace() || ch == '@' || ch == '.').filter(|w| !w.is_empty()).collect();
+    let base = name.split('@').next().unwrap_or_default().trim();
+    let parts: Vec<&str> = base.split(|ch: char| ch.is_whitespace() || matches!(ch, '.' | '_' | '-')).filter(|w| !w.is_empty()).collect();
     let first = |w: &str| w.chars().next().map(|ch| ch.to_uppercase().collect::<String>()).unwrap_or_default();
-    match words.as_slice() {
-        [] => String::new(),
-        [one, ..] if !one.is_ascii() => first(one),
-        [a, b, ..] if name.contains(' ') => format!("{}{}", first(a), first(b)),
-        [a, ..] => first(a),
+    match parts.as_slice() {
+        [] => "?".into(),
+        // 한글 이름은 한 글자, 영문 두 단어 이상은 두 글자
+        [a, ..] if a.starts_with(|ch: char| ('가'..='힣').contains(&ch)) => first(a),
+        [a] => first(a),
+        [a, b, ..] => format!("{}{}", first(a), first(b)),
     }
 }
 
@@ -77,7 +81,7 @@ impl Widget for Avatar {
         let c = colors(ui.ctx());
         let (s, t) = self.size.metrics();
         let (rect, resp) = ui.allocate_exact_size(vec2(s, s), Sense::hover());
-        resp.widget_info(|| WidgetInfo::labeled(Role::Image, true, &self.initials));
+        resp.widget_info(|| WidgetInfo::labeled(Role::Image, true, &self.label));
         let (bg, fg) = match self.tone {
             AvatarTone::Neutral => (c.bg_surface_3, c.text_secondary),
             AvatarTone::Brand => (c.brand_bg, c.brand_fg),
@@ -92,19 +96,52 @@ impl Widget for Avatar {
         p.circle_filled(rect.center(), s / 2.0, col(c.bg_canvas));
         p.circle_filled(rect.center(), s / 2.0, col(bg));
         let g = p.layout_no_wrap(self.initials.clone(), egui::FontId::new(t.size, family(500)), col(fg));
-        p.galley(rect.center() - g.size() / 2.0, g, col(fg));
+        // 대문자 높이(cap~기준선)를 원 가운데에 — 웹 `text-box: trim-both cap alphabetic`, Figma Leading trim · Cap height
+        let baseline = g.rows.first().and_then(|r| r.glyphs.first().map(|gl| r.pos.y + gl.pos.y)).unwrap_or(g.size().y);
+        let y = rect.center().y + t.size * CAP_HEIGHT / 2.0 - baseline;
+        p.galley(pos2(rect.center().x - g.size().x / 2.0, y), g, col(fg));
         resp
     }
 }
 
-/// 겹쳐 놓은 아바타 (Figma: Avatar Group) — 왼쪽으로 8씩 겹치고 바탕색 2px 테두리
+/// 겹쳐 놓은 아바타 (Figma: Avatar Group) — 왼쪽으로 8씩 겹치고 바탕색 2px 테두리, 3개를 넘으면 +N (웹 AvatarGroup max 기본값)
 pub fn avatar_group(ui: &mut Ui, avatars: impl IntoIterator<Item = Avatar>) -> Response {
+    avatar_group_max(ui, 3, avatars)
+}
+
+/// [`avatar_group`]에서 보여줄 최대 수를 정한다. 넘는 만큼 +N
+pub fn avatar_group_max(ui: &mut Ui, max: usize, avatars: impl IntoIterator<Item = Avatar>) -> Response {
+    let avatars: Vec<Avatar> = avatars.into_iter().collect();
+    let rest = avatars.len().saturating_sub(max);
+    let size = avatars.first().map_or(AvatarSize::Md, |a| a.size);
+    let more_label = (crate::strings(ui.ctx()).avatar_more)(rest);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = -8.0;
-        for mut a in avatars {
+        for mut a in avatars.into_iter().take(max) {
             a.ring = true;
             ui.add(a);
         }
+        if rest > 0 {
+            ui.add(Avatar { initials: format!("+{rest}"), label: more_label, size, tone: AvatarTone::Neutral, ring: true });
+        }
     })
     .response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::initials;
+
+    #[test]
+    fn initials_match_web() {
+        assert_eq!(initials("신유준"), "신");
+        assert_eq!(initials("정민"), "정");
+        assert_eq!(initials("Kevin Lee"), "KL");
+        assert_eq!(initials("Kevin"), "K");
+        assert_eq!(initials("AB"), "A");
+        assert_eq!(initials("mia@mail.com"), "M");
+        assert_eq!(initials("kevin.lee@mail.com"), "KL");
+        assert_eq!(initials("anton_weber"), "AW");
+        assert_eq!(initials("  "), "?");
+    }
 }
