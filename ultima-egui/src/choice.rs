@@ -194,7 +194,7 @@ impl Widget for Switch<'_> {
             let p = ui.painter();
             p.rect_filled(r, rr, fade(bg, a));
             if hovered && !*self.on {
-                p.rect_stroke(r, rr, Stroke::new(1.0, col(c.border_strong)), StrokeKind::Inside);
+                p.rect_stroke(r, rr, Stroke::new(1.0, col(c.border_hover)), StrokeKind::Inside);
             }
             let knob_c = lerp_color(col(c.control_knob), col(c.text_on_action), t);
             let x = r.left() + 2.0 + 7.0 + 14.0 * t;

@@ -191,7 +191,7 @@ pub fn style(theme: Theme) -> Style {
     w.noninteractive.corner_radius = r_md;
     for (st, bg, weak, stroke) in [
         (&mut w.inactive, c.bg_field, c.bg_surface_2, c.border_default),
-        (&mut w.hovered, c.state_hover, c.bg_surface_3, c.border_strong),
+        (&mut w.hovered, c.state_hover, c.bg_surface_3, c.border_hover),
         (&mut w.active, c.state_pressed, c.state_pressed, c.border_focus),
         (&mut w.open, c.bg_surface_2, c.bg_surface_3, c.border_focus),
     ] {

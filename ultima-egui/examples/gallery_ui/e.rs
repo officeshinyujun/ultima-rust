@@ -1,4 +1,4 @@
-//! 갤러리 E: 8단계 (Drag Value · Search · id로 포커스 · Window · 하위 메뉴 · Color Picker · 영어 문구)
+//! 갤러리 E: 8단계 (Drag Value · Search · id로 포커스 · 단축키 표시 · Fill 끄기 · Window · 하위 메뉴 · Color Picker · 영어 문구)
 use super::section;
 use egui::Color32;
 use ultima_egui::prelude::*;
@@ -55,6 +55,91 @@ impl Default for Colors {
 /// 검색칸 · 이름칸 Id (바깥에서 포커스 주기 예시 · 테스트 공용)
 pub fn search_id() -> egui::Id { egui::Id::unique("gallery-e.search") }
 pub fn name_id() -> egui::Id { egui::Id::unique("gallery-e.name") }
+
+/// 단축키 검색칸 Id (테스트 공용)
+pub fn hotkey_search_id() -> egui::Id { egui::Id::unique("gallery-e.hotkey-search") }
+
+/// 단축키로 포커스 — Kbd 보이기/숨기기 · 배경 (Figma: Search Input · Shortcut, Kbd · Background)
+pub fn search_hotkeys(ui: &mut egui::Ui) {
+    use egui::{Key, KeyboardShortcut, Modifiers};
+    section(ui, "Search · 단축키 표시 · Kbd 배경", |ui| {
+        with_state(ui, "hotkey", |ui, s: &mut [String; 4]| {
+            let c = colors(ui.ctx());
+            ui.add(SearchInput::new(&mut s[0]).id(hotkey_search_id()).hotkey(KeyboardShortcut::new(Modifiers::COMMAND, Key::K)).width(200.0));
+            ui.add(SearchInput::new(&mut s[1]).hotkey(KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, Key::G)).show_hotkey(false).width(200.0));
+            ui.add(SearchInput::new(&mut s[2]).hotkey(KeyboardShortcut::new(Modifiers::COMMAND, Key::J)).hotkey_background(KbdBackground::None).width(200.0));
+            ui.add(SearchInput::new(&mut s[3]).hotkey(KeyboardShortcut::new(Modifiers::COMMAND, Key::L)).hotkey_background(KbdBackground::Color(col(c.bg_surface_3))).width(200.0));
+            ui.add(Kbd::new("esc"));
+            ui.add(Kbd::new("esc").background(KbdBackground::None));
+            ui.add(Kbd::new("esc").background(KbdBackground::Color(col(c.bg_surface_3))));
+        });
+    });
+}
+
+#[derive(Clone)]
+pub struct Unfilled {
+    pub text: [String; 3],
+    pub sel: u8,
+    pub num: f64,
+    pub drag: f64,
+    pub combo: Option<String>,
+    pub date: Option<ultima_egui::Date>,
+    pub color: Color32,
+    pub otp: String,
+    pub tags: Vec<String>,
+    pub note: String,
+}
+impl Default for Unfilled {
+    fn default() -> Self {
+        Self {
+            text: [String::new(), "litor".into(), String::new()],
+            sel: 0,
+            num: 4.0,
+            drag: 12.5,
+            combo: Some("a".into()),
+            date: None,
+            color: Color32::from_rgb(0x4f, 0x8c, 0xff),
+            otp: "123".into(),
+            tags: vec!["dark".into(), "flat".into()],
+            note: String::new(),
+        }
+    }
+}
+
+/// 바탕 없는 입력 — `.filled(false)` (Figma: Fill 끄기). 왼쪽 기본, 오른쪽 바탕 없음
+pub fn unfilled_fields(ui: &mut egui::Ui) {
+    section(ui, "Fill 끄기 · filled(false)", |ui| {
+        with_state(ui, "unfilled", |ui, s: &mut Unfilled| {
+            let opts = [PickerOption::new("a", "Alpha"), PickerOption::new("b", "Beta")];
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 8.0;
+                for filled in [true, false] {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        let k = filled as usize;
+                        ui.add(SearchInput::new(&mut s.text[0]).filled(filled).width(160.0));
+                        ui.add(TextInput::new(&mut s.text[1]).filled(filled).width(120.0).id_salt(("unfilled-text", k)).label("프로젝트 이름"));
+                        ui.add(Select::new(("unfilled-sel", k), &mut s.sel, [(0, "Bezier"), (1, "Linear")]).filled(filled).width(120.0));
+                        ui.add(DragValue::new(&mut s.drag).prefix("X").step(0.5).filled(filled).width(88.0));
+                        ui.add(NumberStepper::new(&mut s.num).filled(filled).width(104.0));
+                        ui.add(Combobox::new(("unfilled-combo", k), &opts, &mut s.combo).filled(filled).width(140.0));
+                    });
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        let k = filled as usize;
+                        ui.add(DatePicker::new(("unfilled-date", k), CalendarValue::Single(&mut s.date)).filled(filled).width(160.0));
+                        ui.add(ColorPicker::new(&mut s.color).filled(filled).width(120.0).label(if filled { "채움 색" } else { "바탕 없는 색" }));
+                        ui.add(ColorPicker::new(&mut s.color).swatch_only().filled(filled).label(if filled { "채움 견본" } else { "바탕 없는 견본" }));
+                        ui.add(PasswordInput::new(("unfilled-pw", k), &mut s.text[2]).filled(filled).width(150.0));
+                        let _ = OtpInput::new(("unfilled-otp", k), &mut s.otp).length(4).group(0).filled(filled).show(ui);
+                        ui.scope(|ui| { ui.set_width(200.0); ui.add(TagInput::new(("unfilled-tags", k), &mut s.tags).filled(filled)); });
+                    });
+                }
+                ui.add(TextArea::new(&mut s.note).hint("메모 (바탕 없음)").rows(2).filled(false).width(400.0));
+            });
+        });
+    });
+}
 
 pub fn drag_values(ui: &mut egui::Ui) {
     section(ui, "Drag Value", |ui| {
@@ -206,6 +291,8 @@ pub fn locale_sample(ui: &mut egui::Ui) {
 pub fn gallery(ui: &mut egui::Ui) {
     drag_values(ui);
     focus_by_id(ui);
+    search_hotkeys(ui);
+    unfilled_fields(ui);
     windows(ui);
     submenus(ui);
     color_pickers(ui);

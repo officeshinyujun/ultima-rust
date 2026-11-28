@@ -46,6 +46,7 @@ struct AddonOpts<'s> {
     password: bool,
     invalid: bool,
     enabled: bool,
+    filled: bool,
 }
 
 /// 앞 · 뒤 addon이 붙은 필드 (높이 32). 결과: (글자 입력 응답, 안쪽 버튼 응답)
@@ -110,10 +111,10 @@ fn addon_field(ui: &mut Ui, text: &mut String, o: AddonOpts<'_>) -> (Response, O
     if outer.clicked() { resp.request_focus(); }
     let focused = resp.has_focus();
     let hovered = enabled && (outer.hovered() || resp.hovered());
-    // 틀 (pickers::paint_field와 같은 규칙: default → strong(hover) → focus, 오류 danger)
+    // 틀 (pickers::paint_field와 같은 규칙: default → hover → focus, 오류 danger)
     {
-        let border = if o.invalid { c.feedback_danger } else if focused { c.border_focus } else if hovered { c.border_strong } else { c.border_default };
-        let bg = if hovered && !focused { hover_fill(ui) } else { col(c.bg_field) };
+        let border = if o.invalid { c.feedback_danger } else if focused { c.border_focus } else if hovered { c.border_hover } else { c.border_default };
+        let bg = crate::field::field_bg(ui, hovered, focused, o.filled);
         ui.painter().set(
             bg_idx,
             egui::epaint::RectShape::new(rect, radius(fd::RADIUS_MD), fade(bg, a), Stroke::new(fd::BORDER_WIDTH_DEFAULT, fade(col(border), a)), StrokeKind::Inside),
@@ -166,11 +167,12 @@ pub struct InputGroup<'a> {
     invalid: bool,
     enabled: bool,
     text_id: Option<Id>,
+    filled: bool,
 }
 
 impl<'a> InputGroup<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, text: &'a mut String) -> Self {
-        Self { id: Id::unique(("ult-input-group", id_salt)), text, prefix: None, suffix: None, leading_icon: None, button: None, hint: None, width: None, label: None, invalid: false, enabled: true, text_id: None }
+        Self { id: Id::unique(("ult-input-group", id_salt)), text, prefix: None, suffix: None, leading_icon: None, button: None, hint: None, width: None, label: None, invalid: false, enabled: true, text_id: None, filled: true }
     }
     /// 글자 입력칸 Id — `ui.memory_mut(|m| m.request_focus(id))`로 바깥에서 포커스를 줄 수 있다
     pub fn id(mut self, id: Id) -> Self { self.text_id = Some(id); self }
@@ -188,6 +190,8 @@ impl<'a> InputGroup<'a> {
     pub fn width(mut self, w: f32) -> Self { self.width = Some(w); self }
     pub fn invalid(mut self, on: bool) -> Self { self.invalid = on; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// 바탕 채우기 (기본 true, addon 바탕은 그대로). false면 어느 상태든 바탕 없이 테두리만
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 
     pub fn show(self, ui: &mut Ui) -> InputGroupResponse {
         let (response, btn) = addon_field(
@@ -209,6 +213,7 @@ impl<'a> InputGroup<'a> {
                 password: false,
                 invalid: self.invalid,
                 enabled: self.enabled,
+                filled: self.filled,
             },
         );
         InputGroupResponse { response, button_clicked: btn.is_some_and(|b| b.clicked()) }
@@ -228,11 +233,12 @@ pub struct PasswordInput<'a> {
     enabled: bool,
     text_id: Option<Id>,
     label: Option<String>,
+    filled: bool,
 }
 
 impl<'a> PasswordInput<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, text: &'a mut String) -> Self {
-        Self { id: Id::unique(("ult-password", id_salt)), text, hint: None, lock_icon: false, width: None, invalid: false, enabled: true, text_id: None, label: None }
+        Self { id: Id::unique(("ult-password", id_salt)), text, hint: None, lock_icon: false, width: None, invalid: false, enabled: true, text_id: None, label: None, filled: true }
     }
     /// 글자 입력칸 Id — `ui.memory_mut(|m| m.request_focus(id))`로 바깥에서 포커스를 줄 수 있다
     pub fn id(mut self, id: Id) -> Self { self.text_id = Some(id); self }
@@ -244,6 +250,8 @@ impl<'a> PasswordInput<'a> {
     pub fn width(mut self, w: f32) -> Self { self.width = Some(w); self }
     pub fn invalid(mut self, on: bool) -> Self { self.invalid = on; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// 바탕 채우기 (기본 true) — [`InputGroup::filled`]와 같음
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 impl egui::Widget for PasswordInput<'_> {
@@ -267,6 +275,7 @@ impl egui::Widget for PasswordInput<'_> {
                 password: !shown,
                 invalid: self.invalid,
                 enabled: self.enabled,
+                filled: self.filled,
             },
         );
         if btn.is_some_and(|b| b.clicked()) {
@@ -298,11 +307,12 @@ pub struct OtpInput<'a> {
     invalid: bool,
     enabled: bool,
     label: Option<String>,
+    filled: bool,
 }
 
 impl<'a> OtpInput<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, value: &'a mut String) -> Self {
-        Self { id: Id::unique(("ult-otp", id_salt)), value, length: 6, group: 3, digits_only: true, invalid: false, enabled: true, label: None }
+        Self { id: Id::unique(("ult-otp", id_salt)), value, length: 6, group: 3, digits_only: true, invalid: false, enabled: true, label: None, filled: true }
     }
     /// 화면 낭독기 이름 (기본: [`Strings::otp_code`](crate::Strings::otp_code))
     pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
@@ -314,6 +324,8 @@ impl<'a> OtpInput<'a> {
     pub fn alphanumeric(mut self) -> Self { self.digits_only = false; self }
     pub fn invalid(mut self, on: bool) -> Self { self.invalid = on; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// 칸 바탕 채우기 (기본 true). false면 바탕 없이 테두리만
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 
     pub fn show(self, ui: &mut Ui) -> OtpResponse {
         let c = colors(ui.ctx());
@@ -386,10 +398,11 @@ impl<'a> OtpInput<'a> {
                 }
             }
             let focused = r.has_focus();
-            let border = if self.invalid { c.feedback_danger } else if focused { c.border_focus } else if enabled && r.hovered() { c.border_strong } else { c.border_default };
+            let border = if self.invalid { c.feedback_danger } else if focused { c.border_focus } else if enabled && r.hovered() { c.border_hover } else { c.border_default };
             let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
             let p = ui.painter();
-            p.rect(rects[i], radius(fd::RADIUS_MD), fade(col(c.bg_field), a), Stroke::new(fd::BORDER_WIDTH_DEFAULT, fade(col(border), a)), StrokeKind::Inside);
+            let bg = if self.filled { col(c.bg_field) } else { egui::Color32::TRANSPARENT };
+            p.rect(rects[i], radius(fd::RADIUS_MD), fade(bg, a), Stroke::new(fd::BORDER_WIDTH_DEFAULT, fade(col(border), a)), StrokeKind::Inside);
             if let Some(ch) = chars[i] {
                 p.text(rects[i].center(), Align2::CENTER_CENTER, ch, font(ty::S1), fade(col(c.text_primary), a));
             } else if focused {

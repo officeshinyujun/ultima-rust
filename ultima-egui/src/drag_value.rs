@@ -38,6 +38,7 @@ pub struct DragValue<'a> {
     label: Option<String>,
     enabled: bool,
     invalid: bool,
+    filled: bool,
 }
 
 impl<'a> DragValue<'a> {
@@ -57,6 +58,7 @@ impl<'a> DragValue<'a> {
             label: None,
             enabled: true,
             invalid: false,
+            filled: true,
         }
     }
     /// 최솟값 ~ 최댓값 (끌기 · 입력 · 키보드 모두 이 안으로 자른다)
@@ -82,6 +84,8 @@ impl<'a> DragValue<'a> {
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
     /// 오류 테두리 ([`crate::Field::error`] 안에서는 자동)
     pub fn invalid(mut self, on: bool) -> Self { self.invalid = on; self }
+    /// 바탕 채우기 (기본 true). false면 어느 상태든(끌기 · 편집 포함) 바탕 없이 테두리만
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 /// step에서 소수 자리 추론 (0.25 → 2, 0.1 → 1, 5 → 0)
@@ -173,7 +177,7 @@ impl Widget for DragValue<'_> {
         // ── 칠하기
         let hovered = enabled && resp.hovered();
         let focused = editing || dragging || (resp.has_focus() && enabled);
-        paint_field(ui, rect, FieldLook { hovered: hovered && !focused, focused, invalid, enabled });
+        paint_field(ui, rect, FieldLook { hovered: hovered && !focused, focused, invalid, enabled, filled: self.filled });
         let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
         let mut x = rect.left() + 1.0 + 10.0;
         let cy = rect.center().y;

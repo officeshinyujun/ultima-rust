@@ -1,11 +1,12 @@
 //! Field · TextInput · TextArea · Select (Figma: Input / Textarea / Select)
 use egui::{
-    pos2, vec2, Align, Align2, AsIdSalt, Color32, Frame, Id, IdSalt, InnerResponse, Layout, Margin, Popup, PopupCloseBehavior, Rect, RectAlign, Response,
+    pos2, vec2, Align, Align2, AsIdSalt, Color32, Frame, Id, IdSalt, InnerResponse, KeyboardShortcut, Layout, Margin, Popup, PopupCloseBehavior, Rect, RectAlign, Response,
     RichText, Role, Sense, Shape, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Widget, WidgetInfo,
 };
 use ultima_tokens::{foundation as fd, shadow as sh, typography as ty, Semantic};
 
 use crate::button::{hover_fill, Size};
+use crate::status::{kbd_fill, KbdBackground};
 use crate::text::galley;
 use crate::theme::{col, colors, font, icon_font, radius, shadow};
 use crate::util::fade;
@@ -81,19 +82,29 @@ impl Field {
     }
 }
 
+/// 필드 바탕: bg/field (hover면 state/hover). `filled == false`면 어느 상태든 투명 — 테두리만 남는다 (Figma: Fill 끄기)
+pub(crate) fn field_bg(ui: &Ui, hovered: bool, focused: bool, filled: bool) -> Color32 {
+    if !filled {
+        Color32::TRANSPARENT
+    } else if hovered && !focused {
+        hover_fill(ui)
+    } else {
+        col(colors(ui.ctx()).bg_field)
+    }
+}
+
 /// 필드 틀 색 (Default → Hover → Focus, Error)
-fn field_paint(ui: &Ui, c: &Semantic, hovered: bool, focused: bool, invalid: bool) -> (Color32, Color32) {
+fn field_paint(ui: &Ui, c: &Semantic, hovered: bool, focused: bool, invalid: bool, filled: bool) -> (Color32, Color32) {
     let border = if invalid {
         c.feedback_danger
     } else if focused {
         c.border_focus
     } else if hovered {
-        c.border_strong
+        c.border_hover
     } else {
         c.border_default
     };
-    let bg = if hovered && !focused { hover_fill(ui) } else { col(c.bg_field) };
-    (bg, col(border))
+    (field_bg(ui, hovered, focused, filled), col(border))
 }
 
 /// 한 줄 입력 (Figma: Input) — 높이 sm 28 · md 32 · lg 40, 패딩 10, 앞 아이콘은 사방 여백 = 위아래 여백
@@ -110,11 +121,13 @@ pub struct TextInput<'a> {
     id_salt: Option<IdSalt>,
     id: Option<Id>,
     label: Option<String>,
+    kbd: Option<(String, Option<KbdBackground>)>,
+    filled: bool,
 }
 
 impl<'a> TextInput<'a> {
     pub fn new(text: &'a mut String) -> Self {
-        Self { text, hint: None, leading: None, size: Size::Md, invalid: false, enabled: true, password: false, width: None, id_salt: None, id: None, label: None }
+        Self { text, hint: None, leading: None, size: Size::Md, invalid: false, enabled: true, password: false, width: None, id_salt: None, id: None, label: None, kbd: None, filled: true }
     }
     /// 비었을 때 글자 (text/tertiary)
     pub fn hint(mut self, hint: impl Into<String>) -> Self { self.hint = Some(hint.into()); self }
@@ -140,6 +153,10 @@ impl<'a> TextInput<'a> {
     pub fn id(mut self, id: Id) -> Self { self.id = Some(id); self }
     /// 화면 낭독기 이름 (보이는 라벨이 없을 때)
     pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
+    /// 바탕 채우기 (기본 true). false면 어느 상태든 바탕 없이 테두리만
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
+    /// 오른쪽 단축키 박스 (SearchInput 단축키 표시)
+    pub(crate) fn trailing_kbd(mut self, keys: String, bg: Option<KbdBackground>) -> Self { self.kbd = Some((keys, bg)); self }
 }
 
 impl Widget for TextInput<'_> {
@@ -153,7 +170,13 @@ impl Widget for TextInput<'_> {
         let bg_idx = ui.painter().add(Shape::Noop);
         let icon_inset = (h - fd::SIZE_ICON_SM) / 2.0;
         let left = if self.leading.is_some() { rect.left() + icon_inset + fd::SIZE_ICON_SM + 8.0 } else { rect.left() + 1.0 + 10.0 };
-        let inner = Rect::from_min_max(pos2(left, rect.top() + 1.0), pos2(rect.right() - 11.0, rect.bottom() - 1.0));
+        // Kbd도 사방 여백 = 위아래 여백 (md 6 · lg 10), 글자와 사이 8
+        let kbd_inset = (h - 20.0) / 2.0;
+        let right = match &self.kbd {
+            Some((k, _)) => rect.right() - kbd_inset - crate::command::kbd_width(ui.painter(), k, c) - 8.0,
+            None => rect.right() - 11.0,
+        };
+        let inner = Rect::from_min_max(pos2(left, rect.top() + 1.0), pos2(right, rect.bottom() - 1.0));
         let mut child = ui.new_child(UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
         if !enabled { child.disable(); }
         let mut te = TextEdit::singleline(self.text)
@@ -174,7 +197,7 @@ impl Widget for TextInput<'_> {
         if outer.clicked() { resp.request_focus(); }
         let focused = resp.has_focus();
         let hovered = enabled && (outer.hovered() || resp.hovered());
-        let (bg, border) = field_paint(ui, c, hovered, focused, invalid);
+        let (bg, border) = field_paint(ui, c, hovered, focused, invalid, self.filled);
         let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
         ui.painter().set(
             bg_idx,
@@ -183,6 +206,9 @@ impl Widget for TextInput<'_> {
         if let Some(ic) = self.leading {
             ui.painter().text(pos2(rect.left() + icon_inset + 8.0, rect.center().y), Align2::CENTER_CENTER, ic, icon_font(fd::SIZE_ICON_SM), fade(col(c.icon_secondary), a));
         }
+        if let Some((k, bg)) = &self.kbd {
+            crate::command::paint_kbd(ui.painter(), pos2(rect.right() - kbd_inset, rect.center().y), k, c, kbd_fill(ui.ctx(), *bg), a);
+        }
         if hovered { ui.ctx().set_cursor_icon(egui::CursorIcon::Text); }
         resp
     }
@@ -190,6 +216,12 @@ impl Widget for TextInput<'_> {
 
 /// 검색 칸 (Figma: Search Input) — 앞 `search` 아이콘, 빈 칸 글자 [`Strings::search_placeholder`](crate::Strings::search_placeholder).
 /// 글자가 있을 때 Esc = 지우기 (한 번 더 Esc면 포커스 해제).
+///
+/// ```ignore
+/// use egui::{Key, KeyboardShortcut, Modifiers};
+/// ui.add(SearchInput::new(&mut q).hotkey(KeyboardShortcut::new(Modifiers::COMMAND, Key::K)));       // ⌘K로 포커스 + 오른쪽 Kbd
+/// ui.add(SearchInput::new(&mut q).hotkey(KeyboardShortcut::new(Modifiers::COMMAND, Key::K)).show_hotkey(false)); // 키만, 표시 없이
+/// ```
 #[must_use = "ui.add(…)로 그려야 해요"]
 pub struct SearchInput<'a> {
     text: &'a mut String,
@@ -199,10 +231,16 @@ pub struct SearchInput<'a> {
     id: Option<Id>,
     label: Option<String>,
     enabled: bool,
+    hotkey: Option<KeyboardShortcut>,
+    show_hotkey: bool,
+    hotkey_bg: Option<KbdBackground>,
+    filled: bool,
 }
 
 impl<'a> SearchInput<'a> {
-    pub fn new(text: &'a mut String) -> Self { Self { text, hint: None, size: Size::Md, width: None, id: None, label: None, enabled: true } }
+    pub fn new(text: &'a mut String) -> Self {
+        Self { text, hint: None, size: Size::Md, width: None, id: None, label: None, enabled: true, hotkey: None, show_hotkey: true, hotkey_bg: None, filled: true }
+    }
     pub fn hint(mut self, h: impl Into<String>) -> Self { self.hint = Some(h.into()); self }
     /// sm 28 · md 32 · lg 40
     pub fn size(mut self, s: Size) -> Self { self.size = s; self }
@@ -212,6 +250,14 @@ impl<'a> SearchInput<'a> {
     /// 화면 낭독기 이름 (기본: 빈 칸 글자)
     pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// 이 단축키를 누르면 포커스 + 오른쪽에 Kbd로 표시 (맥 ⌘K, 그 외 Ctrl+K)
+    pub fn hotkey(mut self, sc: KeyboardShortcut) -> Self { self.hotkey = Some(sc); self }
+    /// 단축키 박스(Kbd)를 보일지 (기본 true). false여도 단축키는 동작
+    pub fn show_hotkey(mut self, on: bool) -> Self { self.show_hotkey = on; self }
+    /// 단축키 박스 배경 (기본: 앱 기본값 = surface-2, [`set_kbd_background`](crate::set_kbd_background))
+    pub fn hotkey_background(mut self, bg: KbdBackground) -> Self { self.hotkey_bg = Some(bg); self }
+    /// 바탕 채우기 (기본 true) — [`TextInput::filled`]와 같음
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 impl Widget for SearchInput<'_> {
@@ -222,9 +268,13 @@ impl Widget for SearchInput<'_> {
         if !self.text.is_empty() && ui.memory(|m| m.has_focus(id)) && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
             self.text.clear();
         }
-        let mut t = TextInput::new(self.text).leading_icon(crate::icons::SEARCH).hint(hint.clone()).size(self.size).enabled(self.enabled).id(id)
+        if let Some(sc) = &self.hotkey {
+            if self.enabled && ui.is_enabled() && ui.input_mut(|i| i.consume_shortcut(sc)) { ui.memory_mut(|m| m.request_focus(id)); }
+        }
+        let mut t = TextInput::new(self.text).leading_icon(crate::icons::SEARCH).hint(hint.clone()).size(self.size).enabled(self.enabled).id(id).filled(self.filled)
             .label(self.label.unwrap_or(hint));
         if let Some(w) = self.width { t = t.width(w); }
+        if let (Some(sc), true) = (&self.hotkey, self.show_hotkey) { t = t.trailing_kbd(crate::util::format_hotkey(ui.ctx(), sc), self.hotkey_bg); }
         ui.add(t)
     }
 }
@@ -239,10 +289,11 @@ pub struct TextArea<'a> {
     enabled: bool,
     width: Option<f32>,
     id: Option<Id>,
+    filled: bool,
 }
 
 impl<'a> TextArea<'a> {
-    pub fn new(text: &'a mut String) -> Self { Self { text, hint: None, rows: 4, invalid: false, enabled: true, width: None, id: None } }
+    pub fn new(text: &'a mut String) -> Self { Self { text, hint: None, rows: 4, invalid: false, enabled: true, width: None, id: None, filled: true } }
     /// 입력칸 Id (바깥에서 포커스 주기) — [`TextInput::id`]와 같음
     pub fn id(mut self, id: Id) -> Self { self.id = Some(id); self }
     pub fn hint(mut self, hint: impl Into<String>) -> Self { self.hint = Some(hint.into()); self }
@@ -251,6 +302,8 @@ impl<'a> TextArea<'a> {
     pub fn invalid(mut self, on: bool) -> Self { self.invalid = on; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
     pub fn width(mut self, w: f32) -> Self { self.width = Some(w); self }
+    /// 바탕 채우기 (기본 true) — [`TextInput::filled`]와 같음
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 impl Widget for TextArea<'_> {
@@ -281,7 +334,7 @@ impl Widget for TextArea<'_> {
         };
         let frame_rect = prepared.content_ui.min_rect().expand(10.0);
         let hovered = enabled && ui.rect_contains_pointer(frame_rect);
-        let (bg, border) = field_paint(ui, c, hovered, resp.has_focus(), invalid);
+        let (bg, border) = field_paint(ui, c, hovered, resp.has_focus(), invalid, self.filled);
         let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
         prepared.frame = prepared.frame.fill(fade(bg, a)).stroke(Stroke::new(fd::BORDER_WIDTH_DEFAULT, fade(border, a)));
         prepared.end(ui);
@@ -326,6 +379,7 @@ pub struct Select<'a, T: PartialEq + Clone> {
     width: Option<f32>,
     enabled: bool,
     invalid: bool,
+    filled: bool,
 }
 
 impl<'a, T: PartialEq + Clone> Select<'a, T> {
@@ -338,12 +392,15 @@ impl<'a, T: PartialEq + Clone> Select<'a, T> {
             width: None,
             enabled: true,
             invalid: false,
+            filled: true,
         }
     }
     pub fn size(mut self, s: Size) -> Self { self.size = s; self }
     pub fn width(mut self, w: f32) -> Self { self.width = Some(w); self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
     pub fn invalid(mut self, on: bool) -> Self { self.invalid = on; self }
+    /// 바탕 채우기 (기본 true) — [`TextInput::filled`]와 같음
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 impl<T: PartialEq + Clone> Widget for Select<'_, T> {
@@ -362,7 +419,7 @@ impl<T: PartialEq + Clone> Widget for Select<'_, T> {
         let popup_id = Popup::default_response_id(&resp);
         let open = Popup::is_id_open(ui.ctx(), popup_id);
         let hovered = enabled && resp.hovered();
-        let (bg, border) = field_paint(ui, c, hovered, open || resp.has_focus(), invalid);
+        let (bg, border) = field_paint(ui, c, hovered, open || resp.has_focus(), invalid, self.filled);
         let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
         let p = ui.painter();
         p.rect(rect, radius(fd::RADIUS_MD), fade(bg, a), Stroke::new(1.0, fade(border, a)), StrokeKind::Inside);

@@ -1,5 +1,5 @@
 //! Badge · Tag · Chip (Figma: Badge & Tag)
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo};
+use egui::{pos2, vec2, Align2, Color32, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo};
 use ultima_tokens::{foundation as fd, typography as ty, Semantic};
 
 use crate::button::{hover_fill, paint_focus_ring};
@@ -139,7 +139,7 @@ impl Tag {
     }
 }
 
-/// 필터 칩 (Figma: Chip) — 높이 28, 패딩 0 12, 알약, 선택 시 brand
+/// 필터 칩 (Figma: Chip) — 높이 28, 패딩 0 12, 모서리 radius/sm(6), 선택 시 중립 채움(state/selected)
 #[must_use = "ui.add(…)로 그려야 해요"]
 pub struct Chip {
     text: String,
@@ -167,9 +167,10 @@ impl Widget for Chip {
         resp.widget_info(|| WidgetInfo::selected(Role::Button, enabled, self.selected, &self.text));
         let hovered = enabled && resp.hovered();
         let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
-        let rr = CornerRadius::same((h / 2.0) as u8);
+        let rr = radius(fd::RADIUS_SM);
         let (bg, border, fg) = if self.selected {
-            (col(c.brand_bg), if hovered { col(c.border_focus) } else { Color32::TRANSPARENT }, col(c.brand_fg))
+            // 중립 채움 — brand 주황은 강조에만 (경고 · 위험 색과 헷갈리지 않게)
+            (col(if hovered { c.state_pressed } else { c.state_selected }), Color32::TRANSPARENT, col(c.text_primary))
         } else {
             (if hovered { hover_fill(ui) } else { Color32::TRANSPARENT }, col(c.border_default), col(c.text_secondary))
         };

@@ -63,6 +63,7 @@ impl<'a> CommandMenu<'a> {
         if !*open { return None; }
         let c = colors(ctx);
         let strs = crate::strings(ctx);
+        let kbd_bg = crate::status::kbd_fill(ctx, None);
         let placeholder = self.placeholder.clone().unwrap_or_else(|| strs.command_placeholder.clone());
         let empty_text = self.empty_text.clone().unwrap_or_else(|| strs.command_empty.clone());
         let mut st: St = ctx.data(|d| d.get_temp(self.id)).unwrap_or_default();
@@ -137,7 +138,7 @@ impl<'a> CommandMenu<'a> {
                                 }
                                 p.text(pos2(x, r.center().y), Align2::LEFT_CENTER, &it.label, font(ty::B3), fade(col(c.text_primary), a));
                                 if let Some(s) = &it.shortcut {
-                                    crate::command::paint_kbd(p, pos2(r.right() - 8.0, r.center().y), s, &c);
+                                    crate::command::paint_kbd(p, pos2(r.right() - 8.0, r.center().y), s, &c, kbd_bg, a);
                                 }
                                 if resp.clicked() && !it.disabled { run = Some(it.id.clone()); }
                             }
@@ -149,7 +150,7 @@ impl<'a> CommandMenu<'a> {
                         ui.painter().hline(fr.x_range(), fr.top() + 0.5, Stroke::new(1.0, col(c.border_subtle)));
                         let mut x = fr.left() + 16.0;
                         for (k, t) in [("↑↓", &strs.command_hint_move), ("↵", &strs.command_hint_run), ("esc", &strs.command_hint_close)] {
-                            let kr = paint_kbd_left(ui.painter(), pos2(x, fr.center().y), k, &c);
+                            let kr = paint_kbd_left(ui.painter(), pos2(x, fr.center().y), k, &c, kbd_bg);
                             let g = ui.painter().text(pos2(kr.right() + 4.0, fr.center().y), Align2::LEFT_CENTER, t, font(ty::C1), col(c.text_tertiary));
                             x = g.right() + 16.0;
                         }
@@ -165,17 +166,22 @@ impl<'a> CommandMenu<'a> {
     }
 }
 
-/// Kbd 모양 (오른쪽 끝 기준): 높이 20, 패딩 6, surface-2 + border/default, radius/xs, C2 text/secondary
-pub(crate) fn paint_kbd(p: &egui::Painter, right_center: egui::Pos2, text: &str, c: &ultima_tokens::Semantic) -> Rect {
-    let g = p.fonts_mut(|f| f.layout_job(crate::util::key_job(text, font(ty::C2), col(c.text_secondary))));
+/// Kbd 모양 (오른쪽 끝 기준): 높이 20, 패딩 6, `fill` + border/default, radius/xs, C2 text/secondary. `a` = 불투명도 (비활성 0.4)
+pub(crate) fn paint_kbd(p: &egui::Painter, right_center: egui::Pos2, text: &str, c: &ultima_tokens::Semantic, fill: egui::Color32, a: f32) -> Rect {
+    let fg = fade(col(c.text_secondary), a);
+    let g = p.fonts_mut(|f| f.layout_job(crate::util::key_job(text, font(ty::C2), fg)));
     let w = (g.size().x + 12.0).max(20.0);
     let r = Rect::from_min_size(pos2(right_center.x - w, right_center.y - 10.0), vec2(w, 20.0));
-    p.rect(r, radius(fd::RADIUS_XS), col(c.bg_surface_2), Stroke::new(1.0, col(c.border_default)), egui::StrokeKind::Inside);
-    p.galley(pos2(r.center().x - g.size().x / 2.0, r.center().y - g.size().y / 2.0), g, col(c.text_secondary));
+    p.rect(r, radius(fd::RADIUS_XS), fade(fill, a), Stroke::new(1.0, fade(col(c.border_default), a)), egui::StrokeKind::Inside);
+    p.galley(pos2(r.center().x - g.size().x / 2.0, r.center().y - g.size().y / 2.0), g, fg);
     r
 }
-fn paint_kbd_left(p: &egui::Painter, left_center: egui::Pos2, text: &str, c: &ultima_tokens::Semantic) -> Rect {
+/// Kbd 폭 (글자 + 패딩 6 · 6, 최소 20)
+pub(crate) fn kbd_width(p: &egui::Painter, text: &str, c: &ultima_tokens::Semantic) -> f32 {
     let g = p.fonts_mut(|f| f.layout_job(crate::util::key_job(text, font(ty::C2), col(c.text_secondary))));
-    let w = (g.size().x + 12.0).max(20.0);
-    paint_kbd(p, pos2(left_center.x + w, left_center.y), text, c)
+    (g.size().x + 12.0).max(20.0)
+}
+fn paint_kbd_left(p: &egui::Painter, left_center: egui::Pos2, text: &str, c: &ultima_tokens::Semantic, fill: egui::Color32) -> Rect {
+    let w = kbd_width(p, text, c);
+    paint_kbd(p, pos2(left_center.x + w, left_center.y), text, c, fill, 1.0)
 }

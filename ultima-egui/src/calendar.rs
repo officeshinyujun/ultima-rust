@@ -181,16 +181,19 @@ pub struct DatePicker<'a> {
     placeholder: Option<String>,
     width: f32,
     today: Option<Date>,
+    filled: bool,
 }
 
 impl<'a> DatePicker<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, value: CalendarValue<'a>) -> Self {
-        Self { id: Id::unique(id_salt), value, placeholder: None, width: 248.0, today: None }
+        Self { id: Id::unique(id_salt), value, placeholder: None, width: 248.0, today: None, filled: true }
     }
     /// 기본: [`Strings::pick_date`](crate::Strings::pick_date) · 기간이면 [`Strings::pick_range`](crate::Strings::pick_range)
     pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = Some(p.into()); self }
     pub fn width(mut self, w: f32) -> Self { self.width = w; self }
     pub fn today(mut self, d: Date) -> Self { self.today = Some(d); self }
+    /// 바탕 채우기 (기본 true). false면 어느 상태든 바탕 없이 테두리만
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 impl Widget for DatePicker<'_> {
@@ -209,7 +212,7 @@ impl Widget for DatePicker<'_> {
         };
         let mut open: bool = ctx.data(|d| d.get_temp(self.id.with("open"))).unwrap_or(false);
         let (rect, resp) = ui.allocate_exact_size(vec2(self.width, fd::SIZE_CONTROL_MD), Sense::click());
-        paint_field(ui, rect, FieldLook { hovered: resp.hovered(), focused: open, invalid: false, enabled: true });
+        paint_field(ui, rect, FieldLook { hovered: resp.hovered(), focused: open, invalid: false, enabled: true, filled: self.filled });
         let p = ui.painter();
         p.text(pos2(rect.left() + 8.0 + 8.0, rect.center().y), Align2::CENTER_CENTER, crate::icons::CALENDAR, icon_font(16.0), col(c.icon_secondary));
         match &text {

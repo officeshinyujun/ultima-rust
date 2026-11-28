@@ -20,6 +20,13 @@ pub fn paint_spinner(painter: &Painter, center: Pos2, radius: f32, width: f32, t
     painter.add(egui::Shape::line(pts, Stroke::new(width, color)));
 }
 
+/// 단축키를 보이는 글자로 (웹 formatHotkey와 같음): 맥 "⌘K" · "⇧⌘F", 그 외 "Ctrl+K" · "Ctrl+Shift+F".
+/// ⌘ 같은 기호는 [`key_job`]이 아이콘으로 그린다
+pub fn format_hotkey(ctx: &egui::Context, sc: &egui::KeyboardShortcut) -> String {
+    let mac = ctx.os().is_mac();
+    sc.format(if mac { &egui::ModifierNames::SYMBOLS } else { &egui::ModifierNames::NAMES }, mac)
+}
+
 /// 단축키 글자를 LayoutJob으로. Wanted Sans에 없는 ⌘ ⇧ ⌥ ⌃ ↵ ↑ ↓ ← → 는 lucide 아이콘으로 바꿔 그린다
 /// (Kbd · 메뉴 단축키 · 명령 메뉴 힌트 공용)
 pub fn key_job(text: &str, font_id: egui::FontId, color: Color32) -> egui::text::LayoutJob {

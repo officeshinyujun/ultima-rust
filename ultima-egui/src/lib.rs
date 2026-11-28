@@ -118,7 +118,7 @@ pub mod prelude {
     };
     pub use crate::{
         avatar_group, avatar_group_max, card_text, radio_group, skeleton_lines, Alert, AlertTone, Avatar, AvatarSize, AvatarTone, Badge, BadgeVariant, Banner,
-        BannerTone, Card, Checkbox, Chip, EmptyState, Field, FileChip, FileIcon, FileIconSize, FileKind, FolderCard, Kbd, Progress, ProgressTone,
+        BannerTone, Card, Checkbox, Chip, EmptyState, Field, FileChip, FileIcon, FileIconSize, FileKind, FolderCard, Kbd, KbdBackground, Progress, ProgressTone,
         Radio, SegmentedControl, Select, Skeleton, Spinner, SpinnerSize, Switch, Tag, TagColor, Text, TextArea, TextInput, Tone,
     };
     pub use crate::{context_menu, dialog_footer, dropdown_menu, menu_separator, popover, show_toasts, toast, tooltip};
@@ -127,8 +127,8 @@ pub mod prelude {
     pub use crate::{chart_legend, command_hotkey, BarChart, CommandItem, CommandMenu, LineChart, Series};
     pub use crate::{Dropzone, UploadItem, UploadStatus};
     // D: 7단계
-    pub use crate::{button_group, code, hover_card, split_button, BatchAction, ButtonGroupResponse, CodeBlock, DataTable, GroupButton, InlineEdit, InputGroup};
+    pub use crate::{button_group, button_group_with, code, hover_card, split_button, BatchAction, ButtonGroupResponse, CodeBlock, DataTable, GroupButton, InlineEdit, InputGroup};
     pub use crate::{OtpInput, PasswordInput, Resizable, Separator, Timeline, TimelineItem, TimelineTone, Toggle, ToggleGroup};
     // E: 8단계
-    pub use crate::{set_strings, strings, sub_menu, sub_menu_width, ColorPicker, DragValue, SearchInput, Strings, Window};
+    pub use crate::{format_hotkey, set_kbd_background, set_strings, strings, sub_menu, sub_menu_width, ColorPicker, DragValue, SearchInput, Strings, Window};
 }

@@ -1,5 +1,5 @@
 //! NumberStepper · TagInput (Figma: Number Stepper · Tag Input)
-use egui::{pos2, vec2, Align, Frame, Id, Key, Margin, Modifiers, Rect, Response, Role, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Widget, WidgetInfo};
+use egui::{pos2, vec2, Align, Frame, Id, Key, Margin, Modifiers, Rect, Response, Role, Sense, TextEdit, Ui, UiBuilder, Widget, WidgetInfo};
 use ultima_tokens::{foundation as fd, typography as ty};
 
 use crate::bkit::{paint_icon, paint_tag, tag_size};
@@ -7,12 +7,9 @@ use crate::button::hover_fill;
 use crate::theme::{col, colors, font, radius};
 use crate::util::fade;
 
-/// 필드 틀 색 (border · 배경): 기본 / hover / 포커스
-fn field_paint(ui: &Ui, rect: Rect, hovered: bool, focused: bool, enabled: bool) {
-    let c = colors(ui.ctx());
-    let (bg, border) = if focused { (c.bg_field, c.border_focus) } else if hovered { (c.state_hover, c.border_strong) } else { (c.bg_field, c.border_default) };
-    let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
-    ui.painter().rect(rect, radius(fd::RADIUS_MD), fade(col(bg), a), Stroke::new(fd::BORDER_WIDTH_DEFAULT, fade(col(border), a)), StrokeKind::Inside);
+/// 필드 틀 색 (border · 배경): 기본 / hover / 포커스 — [`paint_field`](crate::pickers::paint_field)와 같은 규칙
+fn field_paint(ui: &Ui, rect: Rect, hovered: bool, focused: bool, enabled: bool, filled: bool) {
+    crate::pickers::paint_field(ui, rect, crate::pickers::FieldLook { hovered, focused, invalid: false, enabled, filled });
 }
 
 /// 수량 입력 (폭 120, 양쪽 24 버튼 사방 4, 값 가운데). ↑ ↓ · PageUp/Down · Home/End
@@ -25,11 +22,12 @@ pub struct NumberStepper<'a> {
     width: f32,
     enabled: bool,
     label: Option<String>,
+    filled: bool,
 }
 
 impl<'a> NumberStepper<'a> {
     pub fn new(value: &'a mut f64) -> Self {
-        Self { value, min: f64::MIN, max: f64::MAX, step: 1.0, width: 120.0, enabled: true, label: None }
+        Self { value, min: f64::MIN, max: f64::MAX, step: 1.0, width: 120.0, enabled: true, label: None, filled: true }
     }
     pub fn range(mut self, r: std::ops::RangeInclusive<f64>) -> Self { self.min = *r.start(); self.max = *r.end(); self }
     pub fn step(mut self, s: f64) -> Self { self.step = s; self }
@@ -37,6 +35,8 @@ impl<'a> NumberStepper<'a> {
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
     /// 접근성 이름 (기본: [`Strings::quantity`](crate::Strings::quantity))
     pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
+    /// 바탕 채우기 (기본 true). false면 어느 상태든 바탕 없이 테두리만
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 fn fmt_num(v: f64) -> String {
@@ -71,7 +71,7 @@ impl Widget for NumberStepper<'_> {
             });
             if let Some(n) = next { v = clamp(n); changed = true; ui.data_mut(|d| d.insert_temp(buf_id, fmt_num(v))); }
         }
-        field_paint(ui, rect, enabled && ui.rect_contains_pointer(rect), focused, enabled);
+        field_paint(ui, rect, enabled && ui.rect_contains_pointer(rect), focused, enabled, self.filled);
         let inset = (h - fd::SIZE_CONTROL_XS) / 2.0;
         let bs = fd::SIZE_CONTROL_XS;
         let button = |ui: &mut Ui, r: Rect, icon: char, salt: &str, on: bool| -> bool {
@@ -120,17 +120,20 @@ pub struct TagInput<'a> {
     placeholder: Option<String>,
     enabled: bool,
     label: Option<String>,
+    filled: bool,
 }
 
 impl<'a> TagInput<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, tags: &'a mut Vec<String>) -> Self {
-        Self { id: Id::unique(("ult-taginput", id_salt)), tags, placeholder: None, enabled: true, label: None }
+        Self { id: Id::unique(("ult-taginput", id_salt)), tags, placeholder: None, enabled: true, label: None, filled: true }
     }
     /// 기본: [`Strings::type_and_enter`](crate::Strings::type_and_enter)
     pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = Some(p.into()); self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
     /// 접근성 이름 (기본: [`Strings::tag_input`](crate::Strings::tag_input))
     pub fn label(mut self, l: impl Into<String>) -> Self { self.label = Some(l.into()); self }
+    /// 바탕 채우기 (기본 true) — [`NumberStepper::filled`]와 같음
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
     /// 입력칸 Id (ErrorSummary · 라벨 연결용)
     pub fn edit_id(&self) -> Id { self.id.with("edit") }
 }
@@ -169,7 +172,7 @@ impl Widget for TagInput<'_> {
         let h = input_rel.bottom() + pad * 2.0;
         let (rect, mut resp) = ui.allocate_exact_size(vec2(w, h), if enabled { Sense::click() } else { Sense::hover() });
         let origin = rect.min + vec2(pad, pad);
-        field_paint(ui, rect, enabled && ui.rect_contains_pointer(rect), focused, enabled);
+        field_paint(ui, rect, enabled && ui.rect_contains_pointer(rect), focused, enabled, self.filled);
         let mut remove: Option<usize> = None;
         for (i, (t, r)) in self.tags.iter().zip(rects.iter()).enumerate() {
             let r = r.translate(origin.to_vec2());

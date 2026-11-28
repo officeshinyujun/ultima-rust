@@ -131,6 +131,9 @@ pub fn gallery(ui: &mut egui::Ui) {
             ToggleGroup::single("view", &mut s.view).text_item(0, "그리드").text_item(1, "목록").text_item(2, "보관").disabled().size(Size::Sm).show(ui);
             button_group(ui, "nav", Size::Md, [GroupButton::new("이전").icon(icons::CHEVRON_LEFT), GroupButton::new("오늘"), GroupButton::new("다음")]);
             button_group(ui, "zoom", Size::Md, [GroupButton::icon_only(icons::MINUS, "축소"), GroupButton::new("100%"), GroupButton::icon_only(icons::PLUS, "확대")]);
+            button_group_with(ui, "view", Size::Md, Variant::Soft, None, ["일", "주", "월"]);
+            button_group_with(ui, "view-brand", Size::Md, Variant::Soft, Some(col(colors(ui.ctx()).brand_bg)), ["일", "주", "월"]);
+            button_group_with(ui, "view-ghost", Size::Md, Variant::Ghost, None, ["일", "주", "월"]);
             split_button(ui, "upload", "업로드", Some(icons::UPLOAD), 200.0, |ui| {
                 ui.add(MenuItem::new("파일 올리기").icon(icons::FILE));
                 ui.add(MenuItem::new("폴더 올리기").icon(icons::FOLDER));

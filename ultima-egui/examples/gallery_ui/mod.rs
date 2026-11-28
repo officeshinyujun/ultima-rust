@@ -24,6 +24,9 @@ pub fn gallery_base(ui: &mut egui::Ui) {
     section(ui, "Button", |ui| {
         ui.add(Button::new("새로 만들기"));
         ui.add(Button::new("업로드").secondary().leading_icon(icons::UPLOAD));
+        ui.add(Button::new("배경 있음").secondary().background(col(colors(ui.ctx()).bg_surface_2)));
+        ui.add(Button::new("보관").soft().leading_icon(icons::PLUS));
+        ui.add(Button::new("brand-bg").soft().background(col(colors(ui.ctx()).brand_bg)));
         ui.add(Button::new("정렬").ghost().trailing_icon(icons::CHEVRON_DOWN));
         ui.add(Button::new("삭제").danger());
         ui.add(Button::new("작게").size(Size::Sm));
@@ -34,6 +37,7 @@ pub fn gallery_base(ui: &mut egui::Ui) {
     section(ui, "IconButton", |ui| {
         ui.add(IconButton::new(icons::PLUS, "새 폴더"));
         ui.add(IconButton::new(icons::SEARCH, "검색").secondary());
+        ui.add(IconButton::new(icons::SEARCH, "검색").secondary().background(col(colors(ui.ctx()).bg_surface_2)));
         ui.add(IconButton::new(icons::FOLDER, "폴더").selected(true).size(Size::Lg));
     });
 }

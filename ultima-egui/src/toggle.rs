@@ -3,7 +3,7 @@ use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Key, Rect, Response, R
 use ultima_tokens::{foundation as fd, typography as ty};
 
 use crate::bkit::galley;
-use crate::button::{hover_fill, paint_focus_ring, Size};
+use crate::button::{button_paint, hover_fill, paint_focus_ring, Size, Variant};
 use crate::theme::{col, colors, font, icon_font, radius};
 use crate::util::fade;
 
@@ -295,6 +295,25 @@ pub struct ButtonGroupResponse {
 /// if g.clicked == Some(1) { … }
 /// ```
 pub fn button_group(ui: &mut Ui, id_salt: impl std::hash::Hash + std::fmt::Debug, size: Size, buttons: impl IntoIterator<Item = impl Into<GroupButton>>) -> ButtonGroupResponse {
+    button_group_with(ui, id_salt, size, Variant::Secondary, None, buttons)
+}
+
+/// 버튼 종류를 골라 붙인 묶음 (Figma: Button Group · Style). Secondary는 맞닿은 테두리 1px 겹침,
+/// 그 밖(Soft · Ghost …)은 테두리가 없어 1px 띄워 바탕이 구분선. `background`는 Secondary · Soft의 배경색 ([`Button::background`]와 같음)
+///
+/// ```ignore
+/// button_group_with(ui, "view", Size::Md, Variant::Soft, None, ["일", "주", "월"]);
+/// ```
+///
+/// [`Button::background`]: crate::Button::background
+pub fn button_group_with(
+    ui: &mut Ui,
+    id_salt: impl std::hash::Hash + std::fmt::Debug,
+    size: Size,
+    variant: Variant,
+    background: Option<Color32>,
+    buttons: impl IntoIterator<Item = impl Into<GroupButton>>,
+) -> ButtonGroupResponse {
     let c = colors(ui.ctx());
     let id = Id::unique(("ult-button-group", id_salt));
     let buttons: Vec<GroupButton> = buttons.into_iter().map(Into::into).collect();
@@ -314,7 +333,9 @@ pub fn button_group(ui: &mut Ui, id_salt: impl std::hash::Hash + std::fmt::Debug
         })
         .collect();
     let n = buttons.len();
-    let total = widths.iter().sum::<f32>() - (n.saturating_sub(1)) as f32; // 맞닿은 테두리 1px 겹침
+    // Secondary: 맞닿은 테두리 1px 겹침 · 테두리 없는 종류: 1px 띄움 (웹 .ult-button-group과 같음)
+    let step = if variant == Variant::Secondary { -fd::BORDER_WIDTH_DEFAULT } else { fd::BORDER_WIDTH_DEFAULT };
+    let total = widths.iter().sum::<f32>() + step * n.saturating_sub(1) as f32;
     let (rect, _) = ui.allocate_exact_size(vec2(total, h), Sense::hover());
     let rmd = fd::RADIUS_MD as u8;
     let mut x = rect.left();
@@ -323,7 +344,7 @@ pub fn button_group(ui: &mut Ui, id_salt: impl std::hash::Hash + std::fmt::Debug
     let mut hot_rect: Option<(Rect, CornerRadius)> = None;
     for (i, b) in buttons.iter().enumerate() {
         let br = Rect::from_min_size(pos2(x, rect.top()), vec2(widths[i], h));
-        x += widths[i] - 1.0;
+        x += widths[i] + step;
         let first = i == 0;
         let last = i + 1 == n;
         let cr = CornerRadius { nw: if first { rmd } else { 0 }, sw: if first { rmd } else { 0 }, ne: if last { rmd } else { 0 }, se: if last { rmd } else { 0 } };
@@ -331,11 +352,11 @@ pub fn button_group(ui: &mut Ui, id_salt: impl std::hash::Hash + std::fmt::Debug
         let r = ui.interact(br, id.with(i), if enabled { Sense::click() } else { Sense::hover() });
         r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &b.label));
         let pressed = enabled && r.is_pointer_button_down_on();
-        let bg = if pressed { c.state_pressed } else if enabled && r.hovered() { c.bg_surface_3 } else { c.bg_surface_2 };
+        let paint = button_paint(ui, c, variant, background, enabled && r.hovered(), pressed);
         let a = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
         let p = ui.painter();
-        p.rect(br, cr, fade(col(bg), a), Stroke::new(fd::BORDER_WIDTH_DEFAULT, fade(col(c.border_default), a)), StrokeKind::Inside);
-        let fg = fade(col(c.text_primary), a);
+        p.rect(br, cr, fade(paint.bg, a), Stroke::new(fd::BORDER_WIDTH_DEFAULT, fade(paint.border, a)), StrokeKind::Inside);
+        let fg = fade(paint.fg, a);
         match &b.text {
             None => {
                 if let Some(ic) = b.icon { p.text(br.center(), Align2::CENTER_CENTER, ic, icon_font(fd::SIZE_ICON_SM), fg); }

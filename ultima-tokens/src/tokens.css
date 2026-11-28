@@ -1,12 +1,15 @@
 /* 자동 생성 파일 — 직접 고치지 말고 `npm run tokens` (Figma에서 다시 받으려면 `npm run tokens:pull`) */
-/* source: Figma mypj_v2 · Ultima, exported 2026-11-15T04:33:27.180Z */
+/* source: Figma mypj_v2 · Ultima, exported 2026-11-26T23:19:32.030Z */
 :root {
   /* primitives · lefa-colors */
   --lefa-black-100: #0a0a0a;
   --lefa-black-90: #0f0f0f;
   --lefa-black-80: #151515;
+  --lefa-black-75: #1a1a1a;
   --lefa-black-70: #1f1f1f;
+  --lefa-black-65: #242424;
   --lefa-black-60: #2a2a2a;
+  --lefa-black-55: #303030;
   --lefa-black-50: #383838;
   --lefa-black-40: #474747;
   --lefa-black-30: #595959;
@@ -233,12 +236,12 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --color-bg-canvas: var(--lefa-black-100); /* black/100 */
-  --color-bg-surface-1: var(--lefa-black-90); /* black/90 */
-  --color-bg-surface-2: var(--lefa-black-80); /* black/80 */
+  --color-bg-surface-1: var(--lefa-black-80); /* black/80 */
+  --color-bg-surface-2: var(--lefa-black-75); /* black/75 */
   --color-bg-surface-3: var(--lefa-black-70); /* black/70 */
   --color-bg-overlay: var(--lefa-black-100); /* black/100 */
-  --color-border-subtle: var(--lefa-black-70); /* black/70 */
-  --color-border-default: var(--lefa-black-50); /* black/50 */
+  --color-border-subtle: var(--lefa-black-65); /* black/65 */
+  --color-border-default: var(--lefa-black-60); /* black/60 */
   --color-border-strong: var(--lefa-black-20); /* black/20 */
   --color-border-focus: var(--lefa-black-10); /* black/10 */
   --color-text-primary: var(--lefa-white-100); /* white/100 */
@@ -246,8 +249,8 @@
   --color-text-tertiary: var(--lefa-white-20); /* white/20 */
   --color-icon-primary: var(--lefa-white-100); /* white/100 */
   --color-icon-secondary: var(--lefa-white-40); /* white/40 */
-  --color-state-hover: var(--lefa-black-80); /* black/80 */
-  --color-state-selected: var(--lefa-black-70); /* black/70 */
+  --color-state-hover: var(--lefa-black-70); /* black/70 */
+  --color-state-selected: var(--lefa-black-65); /* black/65 */
   --color-state-pressed: var(--lefa-black-60); /* black/60 */
   --color-bg-field: var(--lefa-black-100); /* black/100 */
   --color-text-on-action: var(--lefa-black-100); /* black/100 */
@@ -271,8 +274,9 @@
   --color-feedback-info-bg: var(--lefa-blue-900); /* blue/900 */
   --color-text-on-danger: var(--lefa-white-100); /* white/100 */
   --color-brand-tint: var(--lefa-alpha-brand-10); /* alpha/brand-10 */
-  --color-bg-sidebar: var(--lefa-black-90); /* black/90 */
-  --color-state-hover-raised: var(--lefa-black-70); /* black/70 */
+  --color-bg-sidebar: var(--lefa-black-80); /* black/80 */
+  --color-state-hover-raised: var(--lefa-black-65); /* black/65 */
+  --color-border-hover: var(--lefa-black-40); /* black/40 */
 }
 
 [data-theme="light"] {
@@ -284,7 +288,7 @@
   --color-bg-overlay: var(--lefa-black-100); /* black/100 */
   --color-bg-field: #ffffff; /* Surface Color/surface-white */
   --color-border-subtle: var(--lefa-white-80); /* white/80 */
-  --color-border-default: var(--lefa-white-60); /* white/60 */
+  --color-border-default: var(--lefa-white-70); /* white/70 */
   --color-border-strong: var(--lefa-white-20); /* white/20 */
   --color-border-focus: var(--lefa-black-20); /* black/20 */
   --color-text-primary: var(--lefa-black-100); /* black/100 */
@@ -318,4 +322,5 @@
   --color-brand-tint: var(--lefa-alpha-brand-10); /* alpha/brand-10 */
   --color-bg-sidebar: var(--lefa-white-100); /* white/100 */
   --color-state-hover-raised: var(--lefa-white-80); /* white/80 */
+  --color-border-hover: var(--lefa-white-50); /* white/50 */
 }

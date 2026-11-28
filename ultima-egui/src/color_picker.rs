@@ -140,11 +140,12 @@ pub struct ColorPicker<'a> {
     label: Option<String>,
     width: f32,
     enabled: bool,
+    filled: bool,
 }
 
 impl<'a> ColorPicker<'a> {
     pub fn new(color: &'a mut Color32) -> Self {
-        Self { color, alpha: false, swatches: vec![], size: Size::Md, swatch_only: false, label: None, width: 160.0, enabled: true }
+        Self { color, alpha: false, swatches: vec![], size: Size::Md, swatch_only: false, label: None, width: 160.0, enabled: true, filled: true }
     }
     /// 투명도 막대 + % 입력, HEX는 #RRGGBBAA
     pub fn alpha(mut self, on: bool) -> Self { self.alpha = on; self }
@@ -159,6 +160,8 @@ impl<'a> ColorPicker<'a> {
     /// 칸 폭 (기본 160, swatch_only면 무시)
     pub fn width(mut self, w: f32) -> Self { self.width = w; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// 트리거 바탕 채우기 (기본 true, 칸 · 견본 버튼 둘 다). false면 어느 상태든 바탕 없이 테두리만
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 /// 견본 (radius/xs, 안쪽 1px border/subtle, 투명하면 체커보드)
@@ -196,11 +199,11 @@ impl Widget for ColorPicker<'_> {
         // ── 트리거
         let sw = Rect::from_center_size(pos2(if self.swatch_only { rect.center().x } else { rect.left() + h / 2.0 }, rect.center().y), vec2(16.0, 16.0));
         if self.swatch_only {
-            let bg = if open || hovered { col(c.bg_surface_3) } else { col(c.bg_surface_2) };
+            let bg = if !self.filled { Color32::TRANSPARENT } else if open || hovered { col(c.bg_surface_3) } else { col(c.bg_surface_2) };
             ui.painter().rect(rect, radius(fd::RADIUS_MD), fade(bg, a), Stroke::new(1.0, fade(col(c.border_default), a)), StrokeKind::Inside);
             if resp.has_focus() { paint_focus_ring(ui, rect, radius(fd::RADIUS_MD)); }
         } else {
-            paint_field(ui, rect, FieldLook { hovered: hovered && !open, focused: open || resp.has_focus(), invalid: false, enabled });
+            paint_field(ui, rect, FieldLook { hovered: hovered && !open, focused: open || resp.has_focus(), invalid: false, enabled, filled: self.filled });
         }
         paint_swatch(ui, sw, *self.color, id, a);
         if !self.swatch_only {
@@ -403,7 +406,7 @@ fn hex_field(ui: &mut Ui, id: Id, current: Color32, alpha: bool, w: f32, name: &
     crate::input_group::name_node(&te, name);
     if outer.clicked() { te.request_focus(); }
     let hovered = outer.hovered() || te.hovered();
-    let mut look = FieldLook { hovered: hovered && !te.has_focus(), focused: te.has_focus(), invalid: false, enabled: true };
+    let mut look = FieldLook { hovered: hovered && !te.has_focus(), focused: te.has_focus(), invalid: false, enabled: true, filled: true };
     let mut out = None;
     if te.lost_focus() {
         let esc = ui.input(|i| i.key_pressed(Key::Escape));
@@ -415,7 +418,7 @@ fn hex_field(ui: &mut Ui, id: Id, current: Color32, alpha: bool, w: f32, name: &
     }
     // 바탕 · 테두리는 글자 아래에
     let (bg, border) = {
-        let border = if look.invalid { c.feedback_danger } else if look.focused { c.border_focus } else if look.hovered { c.border_strong } else { c.border_default };
+        let border = if look.invalid { c.feedback_danger } else if look.focused { c.border_focus } else if look.hovered { c.border_hover } else { c.border_default };
         let bg = if look.hovered { crate::button::hover_fill(ui) } else { col(c.bg_field) };
         (bg, col(border))
     };

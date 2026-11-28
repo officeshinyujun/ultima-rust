@@ -414,17 +414,20 @@ pub struct InlineEdit<'a> {
     text_style: TypeStyle,
     min_width: f32,
     enabled: bool,
+    filled: bool,
 }
 
 impl<'a> InlineEdit<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, value: &'a mut String) -> Self {
-        Self { id: Id::unique(("ult-inline-edit", id_salt)), value, text_style: ty::B3, min_width: 160.0, enabled: true }
+        Self { id: Id::unique(("ult-inline-edit", id_salt)), value, text_style: ty::B3, min_width: 160.0, enabled: true, filled: true }
     }
     /// 글자 크기 (기본 B3; 제목이면 S2 등)
     pub fn text_style(mut self, t: TypeStyle) -> Self { self.text_style = t; self }
     /// 편집 입력 최소 폭 (기본 160)
     pub fn min_width(mut self, w: f32) -> Self { self.min_width = w; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// 편집 입력 바탕 채우기 (기본 true). false면 바탕 없이 테두리만
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 
     pub fn show(self, ui: &mut Ui) -> InlineEditResponse {
         let c = colors(ui.ctx());
@@ -482,7 +485,7 @@ impl<'a> InlineEdit<'a> {
             let focused = te.has_focus() || ui.memory(|m| m.has_focus(te_id));
             ui.painter().set(
                 bg_idx,
-                egui::epaint::RectShape::new(field, radius(fd::RADIUS_MD), col(c.bg_field), Stroke::new(1.0, col(if focused { c.border_focus } else { c.border_default })), StrokeKind::Inside),
+                egui::epaint::RectShape::new(field, radius(fd::RADIUS_MD), crate::field::field_bg(ui, false, focused, self.filled), Stroke::new(1.0, col(if focused { c.border_focus } else { c.border_default })), StrokeKind::Inside),
             );
             let ok = crate::util::place(ui, ok_r, |ui| ui.add(IconButton::new(crate::icons::CHECK, strs.save.clone()).size(Size::Sm)));
             let cancel = crate::util::place(ui, x_r, |ui| ui.add(IconButton::new(crate::icons::X, strs.cancel.clone()).size(Size::Sm)));

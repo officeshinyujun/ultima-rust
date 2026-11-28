@@ -37,19 +37,21 @@ impl PickerOption {
 }
 
 /// 필드 상태
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub(crate) struct FieldLook {
     pub hovered: bool,
     pub focused: bool,
     pub invalid: bool,
     pub enabled: bool,
+    /// false = 바탕 없이 테두리만 (`.filled(false)`)
+    pub filled: bool,
 }
 
-/// 필드 틀: bg/field (hover면 state/hover), 1px border default → strong(hover) → focus, danger(오류), radius/md
+/// 필드 틀: bg/field (hover면 state/hover, `filled == false`면 투명), 1px border default → hover → focus, danger(오류), radius/md
 pub(crate) fn paint_field(ui: &Ui, rect: Rect, look: FieldLook) {
     let c = colors(ui.ctx());
-    let border = if look.invalid { c.feedback_danger } else if look.focused { c.border_focus } else if look.hovered { c.border_strong } else { c.border_default };
-    let bg = if look.hovered && !look.focused { hover_fill(ui) } else { col(c.bg_field) };
+    let border = if look.invalid { c.feedback_danger } else if look.focused { c.border_focus } else if look.hovered { c.border_hover } else { c.border_default };
+    let bg = crate::field::field_bg(ui, look.hovered, look.focused, look.filled);
     let a = if look.enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
     ui.painter().rect(rect, radius(fd::RADIUS_MD), fade(bg, a), Stroke::new(fd::BORDER_WIDTH_DEFAULT, fade(col(border), a)), StrokeKind::Inside);
 }
@@ -118,16 +120,19 @@ pub struct Combobox<'a> {
     width: f32,
     invalid: bool,
     enabled: bool,
+    filled: bool,
 }
 
 impl<'a> Combobox<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, options: &'a [PickerOption], value: &'a mut Option<String>) -> Self {
-        Self { id: Id::unique(id_salt), options, value, placeholder: None, width: 240.0, invalid: false, enabled: true }
+        Self { id: Id::unique(id_salt), options, value, placeholder: None, width: 240.0, invalid: false, enabled: true, filled: true }
     }
     pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = Some(p.into()); self }
     pub fn width(mut self, w: f32) -> Self { self.width = w; self }
     pub fn invalid(mut self, on: bool) -> Self { self.invalid = on; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// 바탕 채우기 (기본 true). false면 어느 상태든 바탕 없이 테두리만
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 impl Widget for Combobox<'_> {
@@ -146,7 +151,7 @@ impl Widget for Combobox<'_> {
         let mut q = st.query.clone();
         let edit_id = self.id.with("edit");
         let has_focus = ctx.memory(|m| m.has_focus(edit_id));
-        paint_field(ui, rect, FieldLook { hovered: field.hovered(), focused: has_focus, invalid: self.invalid, enabled });
+        paint_field(ui, rect, FieldLook { hovered: field.hovered(), focused: has_focus, invalid: self.invalid, enabled, filled: self.filled });
 
         // 키보드 (그리기 전에 소비해야 TextEdit가 먹지 않는다)
         let filtered: Vec<&PickerOption> = self.options.iter().filter(|o| o.matches(if st.editing { &q } else { "" })).collect();
@@ -235,15 +240,18 @@ pub struct MultiSelect<'a> {
     placeholder: Option<String>,
     width: f32,
     enabled: bool,
+    filled: bool,
 }
 
 impl<'a> MultiSelect<'a> {
     pub fn new(id_salt: impl std::hash::Hash + std::fmt::Debug, options: &'a [PickerOption], values: &'a mut Vec<String>) -> Self {
-        Self { id: Id::unique(id_salt), options, values, placeholder: None, width: 280.0, enabled: true }
+        Self { id: Id::unique(id_salt), options, values, placeholder: None, width: 280.0, enabled: true, filled: true }
     }
     pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = Some(p.into()); self }
     pub fn width(mut self, w: f32) -> Self { self.width = w; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// 바탕 채우기 (기본 true) — [`Combobox::filled`]와 같음
+    pub fn filled(mut self, on: bool) -> Self { self.filled = on; self }
 }
 
 fn tag_size(ui: &Ui, label: &str) -> egui::Vec2 {
@@ -274,7 +282,7 @@ impl Widget for MultiSelect<'_> {
         }
         let h = (fd::SIZE_CONTROL_MD).max(8.0 + rows as f32 * fd::SIZE_CONTROL_XS + (rows - 1) as f32 * 4.0);
         let (rect, field) = ui.allocate_exact_size(vec2(self.width, h), if enabled { Sense::click() } else { Sense::hover() });
-        paint_field(ui, rect, FieldLook { hovered: field.hovered(), focused: st.open || field.has_focus(), invalid: false, enabled });
+        paint_field(ui, rect, FieldLook { hovered: field.hovered(), focused: st.open || field.has_focus(), invalid: false, enabled, filled: self.filled });
         let p = ui.painter().clone();
         let mut remove: Option<String> = None;
         if chosen.is_empty() {

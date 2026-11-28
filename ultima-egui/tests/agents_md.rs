@@ -21,6 +21,9 @@ fn agents_md_example_compiles() {
         ui.add(DragValue::new(&mut x).prefix("X").step(0.25));
         let search = egui::Id::unique("app.search");
         ui.add(SearchInput::new(&mut q).id(search));
+        ui.add(TextInput::new(&mut name).filled(false));
+        ui.add(Button::new("취소").secondary().background(ultima_egui::col(ultima_egui::colors(&ctx).bg_surface_2)));
+        ui.add(Button::new("보관").soft());
         Window::new("diag", "진단").open(&mut show_diag).resizable(true).footer(|ui| { ui.add(Button::new("닫기")); }).show(&ctx, |ui| { ui.label("…"); });
         dropdown_menu(&r, 220.0, |ui| { sub_menu(ui, "가져오기", Some(icons::IMPORT), |ui| { ui.add(MenuItem::new("OBJ")); }); });
         ui.add(ColorPicker::new(&mut accent).swatches(&[egui::Color32::RED]));

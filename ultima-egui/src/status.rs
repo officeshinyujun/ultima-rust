@@ -1,17 +1,51 @@
 //! Kbd · Spinner · Skeleton · Progress (Figma: Kbd · STATUS)
-use egui::{epaint::Vertex, pos2, vec2, CornerRadius, Mesh, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo};
+use egui::{epaint::Vertex, pos2, vec2, Color32, Context, CornerRadius, Id, Mesh, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo};
 use ultima_tokens::{foundation as fd, typography as ty};
 
 use crate::text::galley;
 use crate::theme::{col, colors, radius};
 use crate::util::paint_spinner;
 
+/// Kbd 배경 (Figma: Kbd · Background = Surface | None). 앱 전체 기본값은 [`set_kbd_background`]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub enum KbdBackground {
+    /// bg/surface-2 (기본)
+    #[default]
+    Surface,
+    /// 배경 없이 테두리 · 글자만
+    None,
+    /// 직접 고른 색 — 테마 색이면 `col(colors(ctx).bg_surface_3)`처럼
+    Color(Color32),
+}
+
+const KBD_BG: &str = "ultima.kbd.background";
+
+/// 앱 전체 Kbd 배경 기본값 (웹의 CSS 변수 `--ult-kbd-bg`와 같음) — Kbd · SearchInput 단축키 · 명령 메뉴에 쓰인다
+pub fn set_kbd_background(ctx: &Context, bg: KbdBackground) {
+    ctx.data_mut(|d| d.insert_temp(Id::unique(KBD_BG), bg));
+}
+
+/// Kbd 채움 색. `bg`가 없으면 앱 기본값 ([`set_kbd_background`], 기본 surface-2)
+pub(crate) fn kbd_fill(ctx: &Context, bg: Option<KbdBackground>) -> Color32 {
+    let bg = bg.unwrap_or_else(|| ctx.data(|d| d.get_temp::<KbdBackground>(Id::unique(KBD_BG))).unwrap_or_default());
+    match bg {
+        KbdBackground::Surface => col(colors(ctx).bg_surface_2),
+        KbdBackground::None => Color32::TRANSPARENT,
+        KbdBackground::Color(c) => c,
+    }
+}
+
 /// 키보드 단축키 (Figma: Kbd) — 높이 20, radius/xs, C2
 #[must_use = "ui.add(…)로 그려야 해요"]
-pub struct Kbd(pub String);
+pub struct Kbd {
+    keys: String,
+    background: Option<KbdBackground>,
+}
 
 impl Kbd {
-    pub fn new(keys: impl Into<String>) -> Self { Self(keys.into()) }
+    pub fn new(keys: impl Into<String>) -> Self { Self { keys: keys.into(), background: None } }
+    /// 배경 (기본: 앱 기본값 = surface-2)
+    pub fn background(mut self, bg: KbdBackground) -> Self { self.background = Some(bg); self }
 }
 
 impl Widget for Kbd {
@@ -19,12 +53,12 @@ impl Widget for Kbd {
         let c = colors(ui.ctx());
         let fg = col(c.text_secondary);
         // ⌘ ⇧ ⌥ ⌃ ↵ 화살표는 글꼴에 없어서 lucide 아이콘으로 (util::key_job)
-        let job = crate::util::key_job(&self.0, crate::theme::font(ty::C2), fg);
+        let job = crate::util::key_job(&self.keys, crate::theme::font(ty::C2), fg);
         let g = ui.painter().fonts_mut(|f| f.layout_job(job));
         let (rect, resp) = ui.allocate_exact_size(vec2((g.size().x + 12.0).max(20.0), 20.0), Sense::hover());
-        ui.painter().rect(rect, radius(fd::RADIUS_XS), col(c.bg_surface_2), Stroke::new(1.0, col(c.border_default)), StrokeKind::Inside);
+        ui.painter().rect(rect, radius(fd::RADIUS_XS), kbd_fill(ui.ctx(), self.background), Stroke::new(1.0, col(c.border_default)), StrokeKind::Inside);
         ui.painter().galley(rect.center() - g.size() / 2.0, g, fg);
-        resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, &self.0));
+        resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, &self.keys));
         resp
     }
 }

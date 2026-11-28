@@ -1,4 +1,4 @@
-//! 8단계 스냅샷 · 동작 — Drag Value · id로 포커스 · Window · 하위 메뉴 · Color Picker · 영어 문구
+//! 8단계 스냅샷 · 동작 — Drag Value · id로 포커스 · 단축키 표시 · Fill 끄기 · Window · 하위 메뉴 · Color Picker · 영어 문구
 #[path = "../examples/gallery_ui/mod.rs"]
 mod gallery_ui;
 
@@ -21,7 +21,7 @@ fn harness_with(theme: Theme, size: (f32, f32), english: bool, f: fn(&mut egui::
     })
 }
 
-fn harness(theme: Theme) -> Harness<'static> { harness_with(theme, (1000.0, 1180.0), false, gallery_ui::e::gallery) }
+fn harness(theme: Theme) -> Harness<'static> { harness_with(theme, (1000.0, 1540.0), false, gallery_ui::e::gallery) }
 
 fn save(h: &mut Harness, name: &str) {
     h.run_steps(6);
@@ -68,6 +68,14 @@ fn snapshots() {
         let mut h = harness_with(theme, (1000.0, 560.0), true, gallery_ui::e::locale_sample);
         h.run_steps(3);
         save(&mut h, &format!("e-locale-en-{t}"));
+
+        let mut h = harness_with(theme, (1000.0, 160.0), false, gallery_ui::e::search_hotkeys);
+        h.run_steps(3);
+        save(&mut h, &format!("e-search-hotkey-{t}"));
+
+        let mut h = harness_with(theme, (1000.0, 300.0), false, gallery_ui::e::unfilled_fields);
+        h.run_steps(3);
+        save(&mut h, &format!("e-unfilled-{t}"));
     }
 }
 
@@ -96,6 +104,22 @@ fn id_lets_outside_code_focus_inputs() {
     assert!(h.ctx.memory(|m| m.has_focus(gallery_ui::e::name_id())), "TextInput focused by id");
     h.get_by_label("이름").type_text("유준");
     h.run_steps(2);
+}
+
+#[test]
+fn search_hotkey_focuses_with_or_without_kbd() {
+    use egui::{Key, Modifiers};
+    let mut h = harness_with(Theme::Dark, (1000.0, 160.0), false, gallery_ui::e::search_hotkeys);
+    h.run_steps(3);
+    assert!(!h.ctx.memory(|m| m.has_focus(gallery_ui::e::hotkey_search_id())));
+    h.key_press_modifiers(Modifiers::COMMAND, Key::K);
+    h.run_steps(3);
+    assert!(h.ctx.memory(|m| m.has_focus(gallery_ui::e::hotkey_search_id())), "⌘K focuses SearchInput");
+    // Kbd를 숨긴 칸도 단축키는 동작
+    h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::G);
+    h.run_steps(3);
+    assert!(!h.ctx.memory(|m| m.has_focus(gallery_ui::e::hotkey_search_id())), "⇧⌘G moves focus to the hidden-Kbd input");
+    assert!(h.ctx.memory(|m| m.focused().is_some()));
 }
 
 #[test]

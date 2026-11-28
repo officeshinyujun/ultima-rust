@@ -13,6 +13,8 @@ pub enum Variant {
     #[default]
     Primary,
     Secondary,
+    /// 테두리 없이 채우기만 (기본 bg/surface-3, `.background(c)`로 색)
+    Soft,
     Ghost,
     Danger,
 }
@@ -50,16 +52,29 @@ pub fn paint_focus_ring(ui: &Ui, rect: egui::Rect, r: CornerRadius) {
     ui.painter().rect_stroke(rect.expand(off), rr, Stroke::new(fd::BORDER_WIDTH_STRONG, col(c.border_focus)), StrokeKind::Middle);
 }
 
-struct Paint {
-    bg: Color32,
-    border: Color32,
-    fg: Color32,
+const SOFT_HOVER_MIX: f32 = 0.06;
+const SOFT_PRESSED_MIX: f32 = 0.12;
+
+pub(crate) struct Paint {
+    pub bg: Color32,
+    pub border: Color32,
+    pub fg: Color32,
 }
 
-fn button_paint(ui: &Ui, c: &Semantic, v: Variant, hovered: bool, pressed: bool) -> Paint {
+pub(crate) fn button_paint(ui: &Ui, c: &Semantic, v: Variant, background: Option<Color32>, hovered: bool, pressed: bool) -> Paint {
     let (bg, hov, prs, fg, border) = match v {
         Variant::Primary => (c.action_primary, c.action_primary_hover, c.action_primary_pressed, c.text_on_action, None),
-        Variant::Secondary => (c.bg_surface_2, c.bg_surface_3, c.state_pressed, c.text_primary, Some(c.border_default)),
+        // 기본 배경 없음(테두리만) — background(…)는 쉬는 상태에만, hover/pressed는 state 색
+        Variant::Secondary => {
+            let bg = if pressed { col(c.state_pressed) } else if hovered { hover_fill(ui) } else { background.unwrap_or(Color32::TRANSPARENT) };
+            return Paint { bg, border: col(c.border_default), fg: col(c.text_primary) };
+        }
+        // 테두리 없음 — hover/pressed는 채우기 색에 text/primary 6% · 12% (웹 color-mix · Figma State 레이어)
+        Variant::Soft => {
+            let base = background.unwrap_or(col(c.bg_surface_3));
+            let t = if pressed { SOFT_PRESSED_MIX } else if hovered { SOFT_HOVER_MIX } else { 0.0 };
+            return Paint { bg: base.lerp_to_gamma(col(c.text_primary), t), border: Color32::TRANSPARENT, fg: col(c.text_primary) };
+        }
         Variant::Danger => (c.action_danger, c.action_danger_hover, c.action_danger_pressed, c.text_on_danger, None),
         Variant::Ghost => {
             let bg = if pressed { col(c.state_pressed) } else if hovered { hover_fill(ui) } else { Color32::TRANSPARENT };
@@ -85,15 +100,17 @@ pub struct Button {
     loading: bool,
     full_width: bool,
     enabled: bool,
+    background: Option<Color32>,
 }
 
 impl Button {
     pub fn new(text: impl Into<String>) -> Self {
-        Self { text: text.into(), variant: Variant::Primary, size: Size::Md, leading: None, trailing: None, loading: false, full_width: false, enabled: true }
+        Self { text: text.into(), variant: Variant::Primary, size: Size::Md, leading: None, trailing: None, loading: false, full_width: false, enabled: true, background: None }
     }
     pub fn variant(mut self, v: Variant) -> Self { self.variant = v; self }
     pub fn primary(self) -> Self { self.variant(Variant::Primary) }
     pub fn secondary(self) -> Self { self.variant(Variant::Secondary) }
+    pub fn soft(self) -> Self { self.variant(Variant::Soft) }
     pub fn ghost(self) -> Self { self.variant(Variant::Ghost) }
     pub fn danger(self) -> Self { self.variant(Variant::Danger) }
     pub fn size(mut self, s: Size) -> Self { self.size = s; self }
@@ -106,6 +123,9 @@ impl Button {
     /// 부모 폭 채우기
     pub fn full_width(mut self, on: bool) -> Self { self.full_width = on; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// 배경색. Secondary: 쉬는 상태 배경 (기본 없음, Figma: Background) · Soft: 채우기 색 (기본 bg/surface-3).
+    /// 테마 색이면 `col(colors(ctx).bg_surface_2)`처럼
+    pub fn background(mut self, c: Color32) -> Self { self.background = Some(c); self }
 }
 
 impl Widget for Button {
@@ -131,7 +151,7 @@ impl Widget for Button {
         if !ui.is_rect_visible(rect) { return resp; }
 
         let pressed = enabled && resp.is_pointer_button_down_on();
-        let p = button_paint(ui, c, self.variant, enabled && resp.hovered(), pressed);
+        let p = button_paint(ui, c, self.variant, self.background, enabled && resp.hovered(), pressed);
         // 웹과 같이 로딩 중(disabled)에도 흐리게
         let alpha = if enabled { 1.0 } else { fd::STATE_OPACITY_DISABLED };
         let r = radius(fd::RADIUS_MD);
@@ -178,17 +198,20 @@ pub struct IconButton {
     size: Size,
     selected: bool,
     enabled: bool,
+    background: Option<Color32>,
 }
 
 impl IconButton {
     pub fn new(icon: char, label: impl Into<String>) -> Self {
-        Self { icon, label: label.into(), variant: IconVariant::Ghost, size: Size::Md, selected: false, enabled: true }
+        Self { icon, label: label.into(), variant: IconVariant::Ghost, size: Size::Md, selected: false, enabled: true, background: None }
     }
     pub fn secondary(mut self) -> Self { self.variant = IconVariant::Secondary; self }
     pub fn size(mut self, s: Size) -> Self { self.size = s; self }
     /// 선택 상태 (Figma: State=Selected)
     pub fn selected(mut self, on: bool) -> Self { self.selected = on; self }
     pub fn enabled(mut self, on: bool) -> Self { self.enabled = on; self }
+    /// Secondary 배경색 (Figma: Background) — 기본은 배경 없이 테두리만
+    pub fn background(mut self, c: Color32) -> Self { self.background = Some(c); self }
 }
 
 impl Widget for IconButton {
@@ -204,9 +227,9 @@ impl Widget for IconButton {
         let r = radius(if self.size == Size::Lg { fd::RADIUS_LG } else { fd::RADIUS_MD });
         let (mut bg, border) = match self.variant {
             IconVariant::Ghost => (Color32::TRANSPARENT, Color32::TRANSPARENT),
-            IconVariant::Secondary => (col(c.bg_surface_2), col(c.border_default)),
+            IconVariant::Secondary => (self.background.unwrap_or(Color32::TRANSPARENT), col(c.border_default)),
         };
-        if hovered { bg = if self.variant == IconVariant::Secondary { col(c.bg_surface_3) } else { hover_fill(ui) }; }
+        if hovered { bg = hover_fill(ui); }
         if pressed { bg = col(c.state_pressed); }
         if self.selected { bg = col(c.state_selected); }
         let fg = if hovered || self.selected { col(c.icon_primary) } else { col(c.icon_secondary) };
