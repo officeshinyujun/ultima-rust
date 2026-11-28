@@ -1,5 +1,5 @@
 // 자동 생성 — `npm run tokens` (scripts/build-tokens.mjs). 직접 고치지 마세요.
-// source: Figma mypj_v2 · Ultima, exported 2026-11-26T23:19:32.030Z
+// source: Figma mypj_v2 · Ultima, exported 2026-11-28T12:16:29.041Z
 #![allow(clippy::excessive_precision)]
 use crate::Rgba;
 
@@ -9,11 +9,8 @@ pub mod palette {
     pub const BLACK_100: Rgba = Rgba::new(10, 10, 10, 255);
     pub const BLACK_90: Rgba = Rgba::new(15, 15, 15, 255);
     pub const BLACK_80: Rgba = Rgba::new(21, 21, 21, 255);
-    pub const BLACK_75: Rgba = Rgba::new(26, 26, 26, 255);
     pub const BLACK_70: Rgba = Rgba::new(31, 31, 31, 255);
-    pub const BLACK_65: Rgba = Rgba::new(36, 36, 36, 255);
     pub const BLACK_60: Rgba = Rgba::new(42, 42, 42, 255);
-    pub const BLACK_55: Rgba = Rgba::new(48, 48, 48, 255);
     pub const BLACK_50: Rgba = Rgba::new(56, 56, 56, 255);
     pub const BLACK_40: Rgba = Rgba::new(71, 71, 71, 255);
     pub const BLACK_30: Rgba = Rgba::new(89, 89, 89, 255);
@@ -83,6 +80,10 @@ pub mod palette {
     pub const ALPHA_BRAND_10: Rgba = Rgba::new(202, 95, 40, 26);
     pub const ALPHA_BRAND_20: Rgba = Rgba::new(202, 95, 40, 51);
     pub const SHADOW_AMBIENT: Rgba = Rgba::new(10, 10, 10, 13);
+    pub const BLACK_75: Rgba = Rgba::new(26, 26, 26, 255);
+    pub const BLACK_65: Rgba = Rgba::new(36, 36, 36, 255);
+    pub const BLACK_55: Rgba = Rgba::new(48, 48, 48, 255);
+    pub const WHITE_95: Rgba = Rgba::new(244, 244, 244, 255);
 }
 
 /// spacing 토큰 (px)
@@ -351,7 +352,7 @@ pub const DARK: Semantic = Semantic {
     border_hover: Rgba::new(71, 71, 71, 255),
 };
 pub const LIGHT: Semantic = Semantic {
-    bg_canvas: Rgba::new(255, 255, 255, 255),
+    bg_canvas: Rgba::new(244, 244, 244, 255),
     bg_surface_1: Rgba::new(255, 255, 255, 255),
     bg_surface_2: Rgba::new(255, 255, 255, 255),
     bg_surface_3: Rgba::new(232, 232, 232, 255),
@@ -362,7 +363,7 @@ pub const LIGHT: Semantic = Semantic {
     border_focus: Rgba::new(110, 110, 110, 255),
     text_primary: Rgba::new(10, 10, 10, 255),
     text_secondary: Rgba::new(89, 89, 89, 255),
-    text_tertiary: Rgba::new(132, 132, 132, 255),
+    text_tertiary: Rgba::new(110, 110, 110, 255),
     icon_primary: Rgba::new(10, 10, 10, 255),
     icon_secondary: Rgba::new(89, 89, 89, 255),
     state_hover: Rgba::new(225, 225, 225, 255),

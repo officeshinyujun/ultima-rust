@@ -1,15 +1,12 @@
 /* 자동 생성 파일 — 직접 고치지 말고 `npm run tokens` (Figma에서 다시 받으려면 `npm run tokens:pull`) */
-/* source: Figma mypj_v2 · Ultima, exported 2026-11-26T23:19:32.030Z */
+/* source: Figma mypj_v2 · Ultima, exported 2026-11-28T12:16:29.041Z */
 :root {
   /* primitives · lefa-colors */
   --lefa-black-100: #0a0a0a;
   --lefa-black-90: #0f0f0f;
   --lefa-black-80: #151515;
-  --lefa-black-75: #1a1a1a;
   --lefa-black-70: #1f1f1f;
-  --lefa-black-65: #242424;
   --lefa-black-60: #2a2a2a;
-  --lefa-black-55: #303030;
   --lefa-black-50: #383838;
   --lefa-black-40: #474747;
   --lefa-black-30: #595959;
@@ -79,6 +76,10 @@
   --lefa-alpha-brand-10: #ca5f281a;
   --lefa-alpha-brand-20: #ca5f2833;
   --lefa-shadow-ambient: #0a0a0a0d;
+  --lefa-black-75: #1a1a1a;
+  --lefa-black-65: #242424;
+  --lefa-black-55: #303030;
+  --lefa-white-95: #f4f4f4;
   /* spacing */
   --s-4: 4px;
   --s-6: 6px;
@@ -281,7 +282,7 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --color-bg-canvas: #ffffff; /* Surface Color/surface-white */
+  --color-bg-canvas: var(--lefa-white-95); /* white/95 */
   --color-bg-surface-1: #ffffff; /* Surface Color/surface-white */
   --color-bg-surface-2: #ffffff; /* Surface Color/surface-white */
   --color-bg-surface-3: var(--lefa-white-90); /* white/90 */
@@ -293,7 +294,7 @@
   --color-border-focus: var(--lefa-black-20); /* black/20 */
   --color-text-primary: var(--lefa-black-100); /* black/100 */
   --color-text-secondary: var(--lefa-black-30); /* black/30 */
-  --color-text-tertiary: var(--lefa-black-10); /* black/10 */
+  --color-text-tertiary: var(--lefa-black-20); /* black/20 */
   --color-text-on-action: #ffffff; /* Surface Color/surface-white */
   --color-icon-primary: var(--lefa-black-100); /* black/100 */
   --color-icon-secondary: var(--lefa-black-30); /* black/30 */
