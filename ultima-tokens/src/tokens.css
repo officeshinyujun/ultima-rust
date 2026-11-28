@@ -1,5 +1,5 @@
 /* 자동 생성 파일 — 직접 고치지 말고 `npm run tokens` (Figma에서 다시 받으려면 `npm run tokens:pull`) */
-/* source: Figma mypj_v2 · Ultima, exported 2026-11-28T12:16:29.041Z */
+/* source: Figma mypj_v2 · Ultima, exported 2026-11-28T14:01:20.107Z */
 :root {
   /* primitives · lefa-colors */
   --lefa-black-100: #0a0a0a;
@@ -80,6 +80,19 @@
   --lefa-black-65: #242424;
   --lefa-black-55: #303030;
   --lefa-white-95: #f4f4f4;
+  --lefa-stone-50: #f6f5f3;
+  --lefa-stone-100: #efede9;
+  --lefa-stone-150: #eae7e3;
+  --lefa-stone-200: #e3e0db;
+  --lefa-stone-300: #dad6d0;
+  --lefa-stone-400: #cec9c2;
+  --lefa-stone-500: #c0bbb3;
+  --lefa-stone-600: #87817a;
+  --lefa-stone-700: #6f6a63;
+  --lefa-stone-800: #5b5650;
+  --lefa-stone-900: #35322e;
+  --lefa-stone-925: #2a2724;
+  --lefa-stone-950: #1a1816;
   /* spacing */
   --s-4: 4px;
   --s-6: 6px;
@@ -282,33 +295,33 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --color-bg-canvas: var(--lefa-white-95); /* white/95 */
+  --color-bg-canvas: var(--lefa-stone-50); /* stone/50 */
   --color-bg-surface-1: #ffffff; /* Surface Color/surface-white */
   --color-bg-surface-2: #ffffff; /* Surface Color/surface-white */
-  --color-bg-surface-3: var(--lefa-white-90); /* white/90 */
+  --color-bg-surface-3: var(--lefa-stone-150); /* stone/150 */
   --color-bg-overlay: var(--lefa-black-100); /* black/100 */
   --color-bg-field: #ffffff; /* Surface Color/surface-white */
-  --color-border-subtle: var(--lefa-white-80); /* white/80 */
-  --color-border-default: var(--lefa-white-70); /* white/70 */
-  --color-border-strong: var(--lefa-white-20); /* white/20 */
-  --color-border-focus: var(--lefa-black-20); /* black/20 */
-  --color-text-primary: var(--lefa-black-100); /* black/100 */
-  --color-text-secondary: var(--lefa-black-30); /* black/30 */
-  --color-text-tertiary: var(--lefa-black-20); /* black/20 */
+  --color-border-subtle: var(--lefa-stone-200); /* stone/200 */
+  --color-border-default: var(--lefa-stone-300); /* stone/300 */
+  --color-border-strong: var(--lefa-stone-600); /* stone/600 */
+  --color-border-focus: var(--lefa-stone-700); /* stone/700 */
+  --color-text-primary: var(--lefa-stone-950); /* stone/950 */
+  --color-text-secondary: var(--lefa-stone-800); /* stone/800 */
+  --color-text-tertiary: var(--lefa-stone-700); /* stone/700 */
   --color-text-on-action: #ffffff; /* Surface Color/surface-white */
-  --color-icon-primary: var(--lefa-black-100); /* black/100 */
-  --color-icon-secondary: var(--lefa-black-30); /* black/30 */
-  --color-state-hover: var(--lefa-white-80); /* white/80 */
-  --color-state-selected: var(--lefa-white-70); /* white/70 */
-  --color-state-pressed: var(--lefa-white-60); /* white/60 */
-  --color-action-primary: var(--lefa-black-100); /* black/100 */
-  --color-action-primary-hover: var(--lefa-black-70); /* black/70 */
-  --color-action-primary-pressed: var(--lefa-black-60); /* black/60 */
+  --color-icon-primary: var(--lefa-stone-950); /* stone/950 */
+  --color-icon-secondary: var(--lefa-stone-800); /* stone/800 */
+  --color-state-hover: var(--lefa-stone-200); /* stone/200 */
+  --color-state-selected: var(--lefa-stone-300); /* stone/300 */
+  --color-state-pressed: var(--lefa-stone-400); /* stone/400 */
+  --color-action-primary: var(--lefa-stone-950); /* stone/950 */
+  --color-action-primary-hover: var(--lefa-stone-925); /* stone/925 */
+  --color-action-primary-pressed: var(--lefa-stone-900); /* stone/900 */
   --color-action-danger: var(--lefa-red-600); /* red/600 */
   --color-action-danger-hover: var(--lefa-red-700); /* red/700 */
   --color-action-danger-pressed: var(--lefa-red-800); /* red/800 */
   --color-control-knob: #ffffff; /* Surface Color/surface-white */
-  --color-control-track-off: var(--lefa-white-20); /* white/20 */
+  --color-control-track-off: var(--lefa-stone-600); /* stone/600 */
   --color-brand-fg: var(--lefa-brand-700); /* brand/700 */
   --color-brand-bg: var(--lefa-alpha-brand-20); /* alpha/brand-20 */
   --color-feedback-danger: var(--lefa-red-700); /* red/700 */
@@ -321,7 +334,7 @@
   --color-feedback-info-bg: var(--lefa-blue-100); /* blue/100 */
   --color-text-on-danger: #ffffff; /* Surface Color/surface-white */
   --color-brand-tint: var(--lefa-alpha-brand-10); /* alpha/brand-10 */
-  --color-bg-sidebar: var(--lefa-white-100); /* white/100 */
-  --color-state-hover-raised: var(--lefa-white-80); /* white/80 */
-  --color-border-hover: var(--lefa-white-50); /* white/50 */
+  --color-bg-sidebar: var(--lefa-stone-100); /* stone/100 */
+  --color-state-hover-raised: var(--lefa-stone-200); /* stone/200 */
+  --color-border-hover: var(--lefa-stone-500); /* stone/500 */
 }

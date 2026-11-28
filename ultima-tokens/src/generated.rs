@@ -1,5 +1,5 @@
 // 자동 생성 — `npm run tokens` (scripts/build-tokens.mjs). 직접 고치지 마세요.
-// source: Figma mypj_v2 · Ultima, exported 2026-11-28T12:16:29.041Z
+// source: Figma mypj_v2 · Ultima, exported 2026-11-28T14:01:20.107Z
 #![allow(clippy::excessive_precision)]
 use crate::Rgba;
 
@@ -84,6 +84,19 @@ pub mod palette {
     pub const BLACK_65: Rgba = Rgba::new(36, 36, 36, 255);
     pub const BLACK_55: Rgba = Rgba::new(48, 48, 48, 255);
     pub const WHITE_95: Rgba = Rgba::new(244, 244, 244, 255);
+    pub const STONE_50: Rgba = Rgba::new(246, 245, 243, 255);
+    pub const STONE_100: Rgba = Rgba::new(239, 237, 233, 255);
+    pub const STONE_150: Rgba = Rgba::new(234, 231, 227, 255);
+    pub const STONE_200: Rgba = Rgba::new(227, 224, 219, 255);
+    pub const STONE_300: Rgba = Rgba::new(218, 214, 208, 255);
+    pub const STONE_400: Rgba = Rgba::new(206, 201, 194, 255);
+    pub const STONE_500: Rgba = Rgba::new(192, 187, 179, 255);
+    pub const STONE_600: Rgba = Rgba::new(135, 129, 122, 255);
+    pub const STONE_700: Rgba = Rgba::new(111, 106, 99, 255);
+    pub const STONE_800: Rgba = Rgba::new(91, 86, 80, 255);
+    pub const STONE_900: Rgba = Rgba::new(53, 50, 46, 255);
+    pub const STONE_925: Rgba = Rgba::new(42, 39, 36, 255);
+    pub const STONE_950: Rgba = Rgba::new(26, 24, 22, 255);
 }
 
 /// spacing 토큰 (px)
@@ -352,33 +365,33 @@ pub const DARK: Semantic = Semantic {
     border_hover: Rgba::new(71, 71, 71, 255),
 };
 pub const LIGHT: Semantic = Semantic {
-    bg_canvas: Rgba::new(244, 244, 244, 255),
+    bg_canvas: Rgba::new(246, 245, 243, 255),
     bg_surface_1: Rgba::new(255, 255, 255, 255),
     bg_surface_2: Rgba::new(255, 255, 255, 255),
-    bg_surface_3: Rgba::new(232, 232, 232, 255),
+    bg_surface_3: Rgba::new(234, 231, 227, 255),
     bg_overlay: Rgba::new(10, 10, 10, 255),
-    border_subtle: Rgba::new(225, 225, 225, 255),
-    border_default: Rgba::new(216, 216, 216, 255),
-    border_strong: Rgba::new(133, 133, 133, 255),
-    border_focus: Rgba::new(110, 110, 110, 255),
-    text_primary: Rgba::new(10, 10, 10, 255),
-    text_secondary: Rgba::new(89, 89, 89, 255),
-    text_tertiary: Rgba::new(110, 110, 110, 255),
-    icon_primary: Rgba::new(10, 10, 10, 255),
-    icon_secondary: Rgba::new(89, 89, 89, 255),
-    state_hover: Rgba::new(225, 225, 225, 255),
-    state_selected: Rgba::new(216, 216, 216, 255),
-    state_pressed: Rgba::new(204, 204, 204, 255),
+    border_subtle: Rgba::new(227, 224, 219, 255),
+    border_default: Rgba::new(218, 214, 208, 255),
+    border_strong: Rgba::new(135, 129, 122, 255),
+    border_focus: Rgba::new(111, 106, 99, 255),
+    text_primary: Rgba::new(26, 24, 22, 255),
+    text_secondary: Rgba::new(91, 86, 80, 255),
+    text_tertiary: Rgba::new(111, 106, 99, 255),
+    icon_primary: Rgba::new(26, 24, 22, 255),
+    icon_secondary: Rgba::new(91, 86, 80, 255),
+    state_hover: Rgba::new(227, 224, 219, 255),
+    state_selected: Rgba::new(218, 214, 208, 255),
+    state_pressed: Rgba::new(206, 201, 194, 255),
     bg_field: Rgba::new(255, 255, 255, 255),
     text_on_action: Rgba::new(255, 255, 255, 255),
-    action_primary: Rgba::new(10, 10, 10, 255),
-    action_primary_hover: Rgba::new(31, 31, 31, 255),
-    action_primary_pressed: Rgba::new(42, 42, 42, 255),
+    action_primary: Rgba::new(26, 24, 22, 255),
+    action_primary_hover: Rgba::new(42, 39, 36, 255),
+    action_primary_pressed: Rgba::new(53, 50, 46, 255),
     action_danger: Rgba::new(188, 64, 57, 255),
     action_danger_hover: Rgba::new(151, 49, 45, 255),
     action_danger_pressed: Rgba::new(113, 39, 35, 255),
     control_knob: Rgba::new(255, 255, 255, 255),
-    control_track_off: Rgba::new(133, 133, 133, 255),
+    control_track_off: Rgba::new(135, 129, 122, 255),
     brand_fg: Rgba::new(164, 61, 0, 255),
     brand_bg: Rgba::new(202, 95, 40, 51),
     feedback_danger: Rgba::new(151, 49, 45, 255),
@@ -391,9 +404,9 @@ pub const LIGHT: Semantic = Semantic {
     feedback_info_bg: Rgba::new(228, 239, 252, 255),
     text_on_danger: Rgba::new(255, 255, 255, 255),
     brand_tint: Rgba::new(202, 95, 40, 26),
-    bg_sidebar: Rgba::new(237, 237, 237, 255),
-    state_hover_raised: Rgba::new(225, 225, 225, 255),
-    border_hover: Rgba::new(190, 190, 190, 255),
+    bg_sidebar: Rgba::new(239, 237, 233, 255),
+    state_hover_raised: Rgba::new(227, 224, 219, 255),
+    border_hover: Rgba::new(192, 187, 179, 255),
 };
 
 /// 웹(Dioxus 등)에서 그대로 쓰는 CSS 변수 시트
